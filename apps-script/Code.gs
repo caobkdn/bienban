@@ -85,6 +85,7 @@ function setup() {
     const root = it.hasNext() ? it.next() : DriveApp.createFolder(TEN_THU_MUC_GOC);
     setCfg('THU_MUC_GOC_ID', root.getId());
   }
+  setupBaoHanh();
   try { ss().toast('Đã cài đặt xong sổ đăng ký và thư mục ' + TEN_THU_MUC_GOC); } catch (e) {}
 }
 
@@ -113,7 +114,14 @@ function doPost(e) {
   const u = xacThuc(req.token);
   if (!u.ok) return out(u);
   try {
-    if (req.action === 'hello') return out({ ok: true, ten: u.ten, email: u.email, quyen: u.quyen, danhmuc: danhMuc() });
+    if (req.action === 'hello') {
+      const dm = danhMuc(); let dem = null;
+      try { const d = dsViec(); dem = d.dem; dm.nhathau = [...new Set(d.nhathau.map(n => n.ten).concat(dm.nhathau))]; } catch (e) {}
+      return out({ ok: true, ten: u.ten, email: u.email, quyen: u.quyen, danhmuc: dm, dem: dem });
+    }
+    if (req.action === 'viec') return out(dsViec());
+    if (req.action === 'capnhat') return out(capNhatViec(req, u));
+    if (req.action === 'chitiet') return out(chiTietViec(req));
     if (req.action === 'reserve') return out(capSo(req, u));
     if (req.action === 'save') return out(luuPhieu(req, u));
     return out({ ok: false, loi: 'Yêu cầu không hợp lệ.' });
@@ -212,7 +220,12 @@ function luuPhieu(req, u) {
   sh.getRange(row, C.tt).setValue('Đã lập');
   sh.getRange(row, C.pdf).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Mở PDF').setLinkUrl(file.getUrl()).build());
   if (req.ghichu) sh.getRange(row, C.gc).setValue(req.ghichu);
-  return { ok: true, so: v[C.so - 1], url: file.getUrl(), thuMuc: nam + ' / ' + L[0] + ' ' + L[1] };
+  let bh = null;
+  if (req.loai === 'yeucaubh' || req.loai === 'kiemtrabh') {
+    if (!ss().getSheetByName(TAB_BH)) setupBaoHanh();
+    bh = req.loai === 'yeucaubh' ? ghiLoiBaoHanh(String(v[C.so - 1]), req, u) : dongLoiBaoHanh(String(v[C.so - 1]), req, u);
+  }
+  return { ok: true, so: v[C.so - 1], url: file.getUrl(), thuMuc: nam + ' / ' + L[0] + ' ' + L[1], baohanh: bh };
 }
 
 function timDong(sh, id) {
@@ -251,3 +264,226 @@ function gomTheoMaHoSo() {
   }
   try { ss().toast('Đã gom ' + n + ' phiếu theo mã hồ sơ.'); } catch (e) {}
 }
+
+/* =====================================================================
+ * THEO DÕI BẢO HÀNH – mỗi lỗi một dòng, đóng khi kiểm tra sau bảo hành đạt
+ * ===================================================================== */
+const TAB_BH = 'Theo dõi bảo hành';
+const TAB_NT = 'Nhà thầu';
+const TZ = 'Asia/Ho_Chi_Minh';
+const APP_URL = 'https://caobkdn.github.io/bienban/';
+const BH_COT = ['Mã lỗi', 'Số phiếu yêu cầu', 'Ngày lập', 'Ngày gửi nhà thầu', 'Mức độ', 'Hạn xử lý', 'Công trình / tòa', 'Vị trí',
+  'Thiết bị', 'Nội dung lỗi', 'Yêu cầu xử lý', 'Nhà thầu', 'Người lập', 'Trạng thái', 'Ngày đóng', 'Số ngày xử lý', 'Người đóng',
+  'Phiếu kiểm tra', 'Kết quả kiểm tra', 'Ảnh trước', 'Ảnh sau', 'Ghi chú', 'Lần nhắc cuối'];
+const B = { ma: 1, so: 2, lap: 3, gui: 4, md: 5, han: 6, ct: 7, vt: 8, tb: 9, nd: 10, yc: 11, nt: 12, nl: 13, tt: 14, dong: 15,
+  songay: 16, nguoidong: 17, pkt: 18, kq: 19, at: 20, as: 21, gc: 22, nhac: 23 };
+const BH_TT = ['Đã gửi nhà thầu', 'Nhà thầu đang xử lý', 'Mở lại', 'Đã đóng', 'Hủy'];
+const MUCDO = { khan: ['Khẩn', 1], thuong: ['Thường', 3], lon: ['Lớn', 7] };
+
+function setupBaoHanh() {
+  const book = ss();
+  let sh = book.getSheetByName(TAB_BH) || book.insertSheet(TAB_BH, 1);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(BH_COT);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, BH_COT.length).setFontWeight('bold').setBackground('#D9E2F3').setWrap(true);
+    sh.setColumnWidths(1, BH_COT.length, 120);
+    sh.setColumnWidth(B.nd, 260); sh.setColumnWidth(B.vt, 180); sh.setColumnWidth(B.tb, 180);
+    sh.getRange(2, B.tt, 3000, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(BH_TT, true).build());
+    sh.getRange(2, B.lap, 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    sh.getRange(2, B.gui, 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    sh.getRange(2, B.han, 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    sh.getRange(2, B.dong, 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    sh.hideColumns(B.at, 2);
+    // tô màu: đỏ khi quá hạn chưa đóng, xanh khi đã đóng
+    const rg = sh.getRange('A2:W3000');
+    const rules = sh.getConditionalFormatRules();
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$N2="Đã đóng"').setBackground('#E6F4EA').setRanges([rg]).build());
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($F2<>"",$F2<NOW(),$N2<>"Đã đóng",$N2<>"Hủy")').setBackground('#FCE8E6').setRanges([rg]).build());
+    sh.setConditionalFormatRules(rules);
+  }
+  let nt = book.getSheetByName(TAB_NT) || book.insertSheet(TAB_NT);
+  if (nt.getLastRow() === 0) {
+    nt.appendRow(['Tên nhà thầu', 'Hạng mục phụ trách', 'Người liên hệ', 'Điện thoại', 'Email', 'Bảo hành đến ngày', 'Ghi chú']);
+    nt.setFrozenRows(1);
+    nt.getRange(1, 1, 1, 7).setFontWeight('bold').setBackground('#D9E2F3');
+    nt.setColumnWidth(1, 260); nt.setColumnWidth(2, 220);
+    nt.getRange(2, 6, 500, 1).setNumberFormat('dd/MM/yyyy');
+  }
+  canCfg('TELEGRAM_TOKEN', 'Mã bot Telegram lấy từ @BotFather (giữ kín, không chia sẻ sổ này)');
+  canCfg('TELEGRAM_CHAT_ID', 'Tự điền khi chạy hàm layChatId()');
+}
+function canCfg(k, note) {
+  const sh = ss().getSheetByName(TAB_CH);
+  const v = sh.getDataRange().getValues();
+  if (!v.some(r => r[0] === k)) sh.appendRow([k, '', note || '']);
+}
+
+function nhaThau() {
+  const sh = ss().getSheetByName(TAB_NT);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().filter(r => String(r[0]).trim()).map(r => ({
+    ten: String(r[0]).trim(), hangmuc: String(r[1] || ''), lienhe: String(r[2] || ''), dt: String(r[3] || ''),
+    han: r[5] instanceof Date ? r[5].getTime() : null
+  }));
+}
+
+const ms = d => d instanceof Date ? d.getTime() : (d ? new Date(d).getTime() : null);
+const fmt = (d, f) => d ? Utilities.formatDate(new Date(d), TZ, f || 'dd/MM/yyyy HH:mm') : '';
+const htmlEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function bhRows() {
+  const sh = ss().getSheetByName(TAB_BH);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, BH_COT.length).getValues().map((r, i) => ({ row: i + 2, r: r }));
+}
+function bhObj(x) {
+  const r = x.r;
+  return { ma: r[B.ma - 1], so: r[B.so - 1], lap: ms(r[B.lap - 1]), gui: ms(r[B.gui - 1]), md: r[B.md - 1], han: ms(r[B.han - 1]),
+    ct: r[B.ct - 1], vt: r[B.vt - 1], tb: r[B.tb - 1], nd: r[B.nd - 1], yc: r[B.yc - 1], nt: r[B.nt - 1], nl: r[B.nl - 1],
+    tt: r[B.tt - 1], dong: ms(r[B.dong - 1]), kq: r[B.kq - 1], gc: r[B.gc - 1], coAnh: !!r[B.at - 1] };
+}
+const dangMo = o => o.tt !== 'Đã đóng' && o.tt !== 'Hủy';
+
+function thuMucAnh() {
+  const root = DriveApp.getFolderById(cfg('THU_MUC_GOC_ID'));
+  return thuMucCon(thuMucCon(root, 'ẢNH BẢO HÀNH'), String(new Date().getFullYear()));
+}
+function luuAnh(b64, ten) {
+  if (!b64) return '';
+  const f = thuMucAnh().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', ten.replace(/[\\/:*?"<>|#%]/g, '-') + '.jpg'));
+  return f.getId();
+}
+
+/* Ghi các lỗi của một phiếu yêu cầu vào danh sách theo dõi */
+function ghiLoiBaoHanh(soPhieu, req, u) {
+  const sh = ss().getSheetByName(TAB_BH);
+  const now = new Date();
+  const out = [];
+  (req.items || []).forEach((it, i) => {
+    const md = MUCDO[it.md] || MUCDO.thuong;
+    const han = new Date(now.getTime() + md[1] * 86400000);
+    const ma = soPhieu.split('/')[0] + '-' + (i + 1) + '/YCBH/' + soPhieu.split('/').pop();
+    const anh = luuAnh(it.anh, ma + ' truoc');
+    sh.appendRow([ma, soPhieu, now, now, md[0], han, req.congtrinh || '', it.vitri || '', it.thietbi || '', it.noidung || '',
+      it.yc || '', req.nhathau || '', u.ten, 'Đã gửi nhà thầu', '', '', '', '', '', anh, '', '', '']);
+    out.push({ ma: ma, md: md[0], han: han.getTime(), tb: it.thietbi, vt: it.vitri, nd: it.noidung });
+  });
+  if (out.length) {
+    tg('<b>Phiếu yêu cầu bảo hành mới ' + htmlEsc(soPhieu) + '</b>\n' +
+      (req.nhathau ? 'Nhà thầu: ' + htmlEsc(req.nhathau) + '\n' : '') + 'Người lập: ' + htmlEsc(u.ten) + '\n' +
+      out.map(o => '• ' + htmlEsc(o.ma) + ' – ' + htmlEsc([o.tb, o.vt].filter(Boolean).join(', ')) + ': ' + htmlEsc(o.nd) +
+        ' <i>(' + o.md + ', hạn ' + fmt(o.han) + ')</i>').join('\n'));
+  }
+  return out;
+}
+
+/* Đóng hoặc mở lại lỗi theo phiếu kiểm tra sau bảo hành */
+function dongLoiBaoHanh(soPhieu, req, u) {
+  const sh = ss().getSheetByName(TAB_BH);
+  const rows = bhRows();
+  const now = new Date();
+  const kq = [];
+  (req.closes || []).forEach(c => {
+    const x = rows.find(y => y.r[B.ma - 1] === c.ma);
+    if (!x) return;
+    const o = bhObj(x);
+    const anh = luuAnh(c.anhSau, c.ma + ' sau');
+    if (anh) sh.getRange(x.row, B.as).setValue(anh);
+    sh.getRange(x.row, B.pkt).setValue(soPhieu);
+    if (c.kq === 'dat') {
+      sh.getRange(x.row, B.tt).setValue('Đã đóng');
+      sh.getRange(x.row, B.dong).setValue(now);
+      sh.getRange(x.row, B.songay).setValue(Math.round((now.getTime() - (o.gui || o.lap)) / 864e5 * 10) / 10);
+      sh.getRange(x.row, B.nguoidong).setValue(u.ten);
+      sh.getRange(x.row, B.kq).setValue('Đạt');
+    } else {
+      const md = Object.values(MUCDO).find(m => m[0] === o.md) || MUCDO.thuong;
+      sh.getRange(x.row, B.tt).setValue('Mở lại');
+      sh.getRange(x.row, B.kq).setValue('Chưa đạt');
+      sh.getRange(x.row, B.han).setValue(new Date(now.getTime() + md[1] * 86400000));
+    }
+    if (c.ghichu) themGhiChu(sh, x.row, u.ten, c.ghichu);
+    kq.push({ ma: c.ma, dat: c.kq === 'dat', tb: o.tb, vt: o.vt });
+  });
+  if (kq.length) {
+    tg('<b>Kiểm tra sau bảo hành – phiếu ' + htmlEsc(soPhieu) + '</b>\nNgười kiểm tra: ' + htmlEsc(u.ten) + '\n' +
+      kq.map(k => (k.dat ? 'ĐẠT, đã đóng: ' : 'CHƯA ĐẠT, mở lại: ') + htmlEsc(k.ma) + ' – ' + htmlEsc([k.tb, k.vt].filter(Boolean).join(', '))).join('\n'));
+  }
+  return kq;
+}
+function themGhiChu(sh, row, ten, text) {
+  const cu = String(sh.getRange(row, B.gc).getValue() || '');
+  sh.getRange(row, B.gc).setValue((cu ? cu + '\n' : '') + fmt(new Date(), 'dd/MM HH:mm') + ' ' + ten + ': ' + text);
+}
+
+/* Yêu cầu từ ứng dụng */
+function dsViec() {
+  const all = bhRows().map(bhObj);
+  const mo = all.filter(dangMo);
+  const now = Date.now(), thang = new Date(); thang.setDate(1); thang.setHours(0, 0, 0, 0);
+  return { ok: true, items: mo, nhathau: nhaThau(),
+    dem: { mo: mo.length, quaHan: mo.filter(o => o.han && o.han < now).length, sapDen: mo.filter(o => o.han && o.han >= now && o.han - now < 864e5).length,
+      dongThang: all.filter(o => o.tt === 'Đã đóng' && o.dong >= thang.getTime()).length } };
+}
+function capNhatViec(req, u) {
+  const sh = ss().getSheetByName(TAB_BH);
+  const x = bhRows().find(y => y.r[B.ma - 1] === req.ma);
+  if (!x) return { ok: false, loi: 'Không tìm thấy lỗi ' + req.ma };
+  if (req.tt && BH_TT.includes(req.tt) && req.tt !== 'Đã đóng') sh.getRange(x.row, B.tt).setValue(req.tt);
+  if (req.ghichu) themGhiChu(sh, x.row, u.ten, req.ghichu);
+  return { ok: true };
+}
+function chiTietViec(req) {
+  const x = bhRows().find(y => y.r[B.ma - 1] === req.ma);
+  if (!x) return { ok: false, loi: 'Không tìm thấy lỗi ' + req.ma };
+  const o = bhObj(x);
+  const id = x.r[B.at - 1];
+  if (id) { try { o.anhTruoc = Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); } catch (e) {} }
+  return { ok: true, item: o };
+}
+
+/* ---------- Telegram ---------- */
+function tg(text) {
+  const tk = cfg('TELEGRAM_TOKEN'), id = cfg('TELEGRAM_CHAT_ID');
+  if (!tk || !id) return false;
+  try {
+    const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + tk + '/sendMessage', { method: 'post', contentType: 'application/json',
+      payload: JSON.stringify({ chat_id: id, text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }), muteHttpExceptions: true });
+    return r.getResponseCode() === 200;
+  } catch (e) { return false; }
+}
+/* Thêm bot vào nhóm Telegram, gửi một tin bất kỳ trong nhóm, rồi chạy hàm này */
+function layChatId() {
+  const tk = cfg('TELEGRAM_TOKEN');
+  if (!tk) throw new Error('Chưa điền TELEGRAM_TOKEN trong trang Cấu hình');
+  const r = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + tk + '/getUpdates', { muteHttpExceptions: true }).getContentText());
+  const chats = (r.result || []).map(u => (u.message || u.my_chat_member || u.channel_post || {}).chat).filter(Boolean);
+  const nhom = chats.reverse().find(c => c.type === 'group' || c.type === 'supergroup') || chats[0];
+  if (!nhom) throw new Error('Chưa thấy tin nhắn nào. Thêm bot vào nhóm, gửi một tin trong nhóm rồi chạy lại.');
+  setCfg('TELEGRAM_CHAT_ID', String(nhom.id));
+  tg('Đã kết nối bot nhắc việc bảo hành của Ban quản lý tòa nhà với nhóm <b>' + htmlEsc(nhom.title || nhom.first_name || '') + '</b>.');
+  return nhom.id;
+}
+/* Nhắc việc mỗi sáng: lỗi quá hạn và lỗi đến hạn trong 24 giờ */
+function nhacViec() {
+  const sh = ss().getSheetByName(TAB_BH);
+  const now = Date.now();
+  const xs = bhRows().filter(x => dangMo(bhObj(x)));
+  const qua = xs.filter(x => ms(x.r[B.han - 1]) < now), sap = xs.filter(x => { const h = ms(x.r[B.han - 1]); return h >= now && h - now < 864e5; });
+  if (!qua.length && !sap.length) { tg('Bảo hành sáng ' + fmt(new Date(), 'dd/MM') + ': không có lỗi quá hạn. Đang mở ' + xs.length + ' lỗi.'); return; }
+  const line = x => { const o = bhObj(x); const n = Math.floor((now - o.han) / 864e5);
+    return '• <b>' + htmlEsc(o.ma) + '</b> – ' + htmlEsc([o.tb, o.vt].filter(Boolean).join(', ')) + ': ' + htmlEsc(o.nd) +
+      '\n   Nhà thầu: ' + htmlEsc(o.nt || 'chưa ghi') + ' · hạn ' + fmt(o.han) + (o.han < now ? ' · <b>quá ' + (n >= 1 ? n + ' ngày' : 'hạn') + '</b>' : ''); };
+  tg('<b>NHẮC VIỆC BẢO HÀNH ' + fmt(new Date(), 'dd/MM/yyyy') + '</b>\n' +
+    (qua.length ? '\n<b>Quá hạn (' + qua.length + '):</b>\n' + qua.map(line).join('\n') + '\n' : '') +
+    (sap.length ? '\n<b>Đến hạn trong 24 giờ (' + sap.length + '):</b>\n' + sap.map(line).join('\n') + '\n' : '') +
+    '\nĐang mở tổng cộng ' + xs.length + ' lỗi. Xem và đóng lỗi: ' + APP_URL + '#viec');
+  qua.concat(sap).forEach(x => sh.getRange(x.row, B.nhac).setValue(new Date()));
+}
+/* Chạy một lần để bật nhắc việc lúc 7 giờ 30 sáng hằng ngày */
+function caiNhacViec() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'nhacViec').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('nhacViec').timeBased().everyDays(1).atHour(7).nearMinute(30).inTimezone(TZ).create();
+}
+function thuTelegram() { return tg('Thử bot nhắc việc bảo hành – Ban quản lý tòa nhà SUG.'); }
