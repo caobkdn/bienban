@@ -1299,7 +1299,7 @@ function kVHd(){const h=KHD;
   if(i.bo)return `<div class="khd bo" data-n="${n}"><div class="kh"><s>${esc(i.doc||i.ten||'Dòng trống')}</s><button type="button" class="lnk" data-k="lai">Lấy lại</button></div></div>`;
   const ds=i.tim?kTim(i.tim).slice(0,6).map(x=>x.ma):(i.goi||[]);
   const vt=i.sua||q==='vt'&&!i.moi;
-  return `<div class="khd${q?' ch':''}" data-n="${n}"><div class="kh"><div><b>${n+1}. ${esc(o&&!i.moi?o.ten:i.ten||i.doc||'Dòng mới')}</b>${i.moi?'<div class="dc">Hàng mới, sẽ thêm vào danh mục</div>':''}${i.doc&&o&&!i.moi&&kC(i.doc)!==kC(o.ten)?`<div class="dc">Hóa đơn ghi: ${esc(i.doc)}</div>`:''}</div><button type="button" class="lnk" data-k="bo">Bỏ dòng</button></div>
+  return `<div class="khd${q?' ch':''}" data-n="${n}"><div class="kh"><div><b>${n+1}. ${esc(o&&!i.moi?o.ten:i.ten||i.doc||'Dòng mới')}</b>${i.moi?'<div class="dc">Hàng mới, sẽ thêm vào danh mục</div>':''}${i.doc&&o&&!i.moi&&kC(i.doc)!==kC(o.ten)?`<div class="dc">Hóa đơn ghi: ${esc(i.doc)}</div>`:''}${i.goc?`<div class="dc">Trên phiếu viết: ${esc(i.goc)}</div>`:''}</div><button type="button" class="lnk" data-k="bo">Bỏ dòng</button></div>
 ${vt?`<div class="cau">Là món nào trong kho?</div><div class="seg">${ds.map(kIt).filter(Boolean).map(x=>`<button type="button" data-kma="${x.ma}" aria-pressed="${x.ma===i.ma}">${esc(x.ten)} (còn ${kS(x.ton)})</button>`).join('')}<button type="button" data-k="moi">Hàng mới</button></div><label>Tìm trong kho<input data-i="tim" value="${esc(i.tim||'')}" placeholder="Gõ tên vật tư"></label>`:`<button type="button" class="lnk" data-k="doi">Đổi sang món khác</button>`}
 ${i.moi?`<div class="row2"><label>Tên ghi vào kho<input data-i="ten" value="${esc(i.ten||'')}"></label><label>Loại<select data-i="loai"><option>Vật tư</option><option${i.loai==='Dụng cụ'?' selected':''}>Dụng cụ</option></select></label></div>`:''}
 ${q==='sl'&&(i.slOpt||[]).length?`<div class="cau">Số lượng đọc chưa chắc, chọn số đúng:</div><div class="seg">${i.slOpt.map(v=>`<button type="button" data-ksl="${v}">${kS(v)}</button>`).join('')}</div>`:''}
@@ -1314,7 +1314,7 @@ async function kDocAnh(file){if(!file)return;kSt('Đang đọc hóa đơn, kho�
   const j=await kApi('khoAnh',{anh:b});if(!j.ok)throw new Error(j.loi);KHD=Object.assign(j.hd,{mo:true});kSt('');kVe();$('#kho').scrollTop=0}
 async function kXemHd(ma){const j=await kApi('khoHd',{ma});if(!j.ok)throw new Error(j.loi);KT='nhap';KHD=Object.assign(j.hd,{mo:true});kVe();$('#kho').scrollTop=0}
 async function kNhap(trung){const h=KHD;if(!h.ma&&!h.id)h.id=kId();
-  const j=await kApi('khoNhap',{ma:h.ma,id:h.id,ban:h.ban,ngay:h.ngay,trung:!!trung,items:h.items.map(i=>({doc:i.doc,ma:i.ma,moi:i.moi,ten:i.ten,bo:i.bo,sl:i.sl,dvt:i.dvt,dvOk:i.dvOk,gia:i.gia,loai:i.loai}))});
+  const j=await kApi('khoNhap',{ma:h.ma,id:h.id,ban:h.ban,ngay:h.ngay,trung:!!trung,items:h.items.map(i=>({doc:i.doc,goc:i.goc||'',ma:i.ma,moi:i.moi,ten:i.ten,bo:i.bo,sl:i.sl,dvt:i.dvt,dvOk:i.dvOk,gia:i.gia,loai:i.loai}))});
   if(j.trung){kHoiLai(`<b>Có thể nhập trùng</b><br>${esc(j.loi)}`,'Vẫn nhập',()=>kChay(()=>kNhap(true)));return}
   if(!j.ok)throw new Error(j.loi);
   KHD=null;KOK=`<div class="kok"><b>Đã nhập kho${j.ma?' – '+esc(j.ma):''}</b><ul>${(j.ton||[]).map(t=>`<li>${esc(t.ten)}: tồn ${kS(t.ton)} ${esc(t.dvt)}</li>`).join('')}</ul><div class="dc">Người giữ kho sẽ đối chiếu hàng thực nhận.</div></div>`;$('#kho').scrollTop=0;await loadKho(true)}
