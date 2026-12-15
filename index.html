@@ -64,6 +64,7 @@ label>input,label>textarea{margin-top:4px}
 <button type="button" class="mode mbh" data-m="bh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Bảo hành</b><span>Lỗi khu vực công cộng còn bảo hành, nhà thầu xử lý</span></button>
 <button type="button" class="mode mbt" data-m="bt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><b>Bảo trì</b><span>Ban quản lý tòa nhà làm theo quy trình 5 bước</span></button>
 <button type="button" class="mode mvi" id="b-viec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><div><b>Việc đang mở</b><span id="viec-sum">Theo dõi hạn xử lý bảo hành</span></div><em id="viec-n" hidden></em></button>
+<button type="button" class="mode mvi" id="b-kho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><div><b>Kho vật tư</b><span id="kho-sum">Xuất, nhập, mượn trả dụng cụ, xem tồn kho</span></div><em class="red" id="kho-n" hidden></em></button>
 </div>
 <div class="box tpk"><div class="tph"><b id="tp-h">Phiếu bảo trì</b><span id="tp-cur"></span></div><div id="tp-list" class="tpl"></div><p class="note" id="tp-need"></p></div>
 </section>
@@ -243,6 +244,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 <button class="btn y big" id="b-send" type="button" hidden style="width:100%;margin-top:16px">Lưu và gửi lên sổ đăng ký</button>
 <div class="go"><button class="btn" id="b-pv" type="button">Xem trước</button><button class="btn y" id="b-pdf" type="button">Tải PDF</button></div>
 <p class="note" id="ex-st" role="status"></p>
+<button class="btn" id="b-khop" type="button" hidden style="width:100%;margin-top:10px">Xuất vật tư kho cho phiếu này</button>
 <details id="sent" class="sigm" hidden><summary>Phiếu đã gửi gần đây</summary><ul id="sent-l" class="note"></ul></details>
 </div>
 <div id="pv"></div>
@@ -287,6 +289,49 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 <div class="vlist" id="vi-list"></div>
 </div>
 <div class="vbar" id="vi-bar" hidden><span id="vi-sel"></span><button class="btn y" id="vi-go" type="button">Chụp ảnh sau xử lý</button></div>
+</div>
+<div class="sheet kho" id="kho" hidden role="dialog" aria-modal="true" aria-labelledby="kh-t">
+<style>
+.kho .wrap{max-width:900px;padding-bottom:110px}
+.ktab{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding:2px 2px 6px}
+.ktab button{flex:1 0 auto;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+.ktab button[aria-selected=true]{background:var(--y);border-color:var(--y);color:#0b1433}
+.ktab em{font-style:normal;font-size:12px;background:var(--r);color:#fff;border-radius:999px;padding:1px 7px;margin-left:6px}
+.ktim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.kh3{font-size:15px;font-weight:700;margin:18px 0 6px}
+.kl{display:grid;gap:8px;margin-top:8px}
+.ki{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.ki b{display:block;font-size:15.5px;line-height:1.35}.ki small{display:block;font-size:13px;color:var(--mute);line-height:1.4}
+.ki small.do{color:#ff9d8c}.ki small.va{color:var(--y)}
+.ki .btn{min-height:44px;font-size:14px;padding:0 14px}.ki .kf{grid-column:1/-1}
+.ksl{display:grid;grid-template-columns:44px 64px 44px;gap:4px}.ksl .btn{padding:0;font-size:20px}.ksl input{text-align:center;padding:10px 4px}
+.kgio{background:#1b2868;border:1px solid var(--b);border-radius:16px;padding:12px 14px;margin-top:12px}.kgio .ki{background:rgba(11,20,51,.45)}
+.kbar{position:fixed;left:0;right:0;bottom:0;background:rgba(11,20,51,.96);border-top:1px solid var(--line);padding:10px 16px;z-index:55}.kbar .btn{display:block;width:100%;max-width:868px;margin:0 auto;font-size:17px;min-height:54px}
+.kok{background:rgba(79,193,198,.14);border:1px solid var(--t);border-radius:16px;padding:14px 16px;margin-top:12px}.kok b{font-size:17px}.kok ul{margin:6px 0 10px;padding-left:20px;font-size:15px}
+.kok .btn{margin:4px 6px 0 0;font-size:14px}
+.kbig{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.khd{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.khd.ch{border-color:var(--y)}
+.khd .dc{font-size:13px;color:var(--mute)}.khd .cau{font-size:14px;color:var(--y);margin-top:8px;font-weight:600}
+.khd .seg button{white-space:normal;text-align:left;line-height:1.3;padding:8px 14px}
+.khd.bo{opacity:.55}.khd .kh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lnk{background:none;border:0;color:var(--t);text-decoration:underline;min-height:40px;cursor:pointer;padding:0 4px;font-size:14px}
+.kanh{display:block;width:100%;max-height:420px;object-fit:contain;background:#050a1c;border-radius:12px;margin-top:8px}
+.kvid{position:fixed;inset:0;background:#000;z-index:80;display:grid;place-items:center}.kvid video{width:100%;height:100%;object-fit:cover}.kvid .kh0{position:absolute;width:min(64vw,260px);aspect-ratio:1;border:4px solid var(--y);border-radius:20px}.kvid .btn{position:absolute;bottom:28px;background:var(--y);color:#0b1433}.kvid p{position:absolute;top:24px;margin:0;padding:8px 14px;background:rgba(0,0,0,.6);border-radius:10px;color:#fff}
+.knk{font-size:13.5px;border-top:1px solid var(--line);padding:7px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.knk span{color:var(--mute)}
+.kcai li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}.kcai ol{list-style:none;margin:8px 0 0;padding:0}.kcai li>div{flex:1 1 220px;font-size:14px}.kcai li>div b{display:block;font-size:15px}.kcai .xong{color:var(--t);font-weight:700;font-size:14px}
+.ktem{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px;background:#fff;color:#000;padding:10px;border-radius:8px}
+.ktem>div{border:1px solid #999;border-radius:6px;padding:8px;display:grid;justify-items:center;text-align:center;font-size:12.5px;line-height:1.25;break-inside:avoid;gap:4px}.ktem svg{width:112px;height:112px}.ktem b{font-size:13.5px}
+@media(max-width:520px){#kh-t{font-size:24px}.ktab{gap:4px}.ktab button{padding:0 8px;font-size:13.5px}.ktab em{margin-left:4px;padding:1px 6px}}
+@media print{body.intem>*:not(#kho){display:none!important}body.intem #kho{position:static;background:#fff;overflow:visible;padding:0}body.intem #kho .wrap>*:not(#kh-b),body.intem .kbar,body.intem #kh-b>*:not(.ktem){display:none!important}body.intem .ktem{grid-template-columns:repeat(4,1fr);padding:0}}
+</style>
+<div class="wrap">
+<div class="shh"><h2 id="kh-t">Kho vật tư</h2><div class="vhb"><button class="btn" id="kh-r" type="button">Làm mới</button><button class="btn" id="kh-x" type="button">Đóng</button></div></div>
+<div class="ktab" id="kh-tab" role="tablist"></div>
+<p class="note" id="kh-st" role="status"></p>
+<div id="kh-b"></div>
+</div>
+<div class="kbar" id="kh-bar" hidden><button class="btn y" id="kh-go" type="button"></button></div>
+<input type="file" id="f-hd" accept="image/*" capture="environment" hidden><input type="file" id="f-hd2" accept="image/*" hidden>
 </div>
 <datalist id="dl-v"></datalist>
 <datalist id="dl-cv"><option value="Trưởng Ban quản lý tòa nhà"><option value="Phó Ban quản lý tòa nhà"><option value="Kỹ thuật trưởng"><option value="Kỹ thuật viên"><option value="Giám sát kỹ thuật"><option value="Đại diện nhà thầu"><option value="Cán bộ Ban QLDA"></datalist>
@@ -690,7 +735,7 @@ $('#b-sg').onclick=()=>{saveType();initET(cur,true);loadType();autoPv()};
 function openSheet(){if(!photos.length){toast('Chưa có ảnh nào. Hãy chụp hoặc chọn ảnh trước.');return}
   $('#toast').hidden=true;$('#sheet').hidden=false;document.body.style.overflow='hidden';if(!ex.ngay.value)ex.ngay.value=ymd(Date.now());
   ex.noi.value=S.noilap;ex.tp.value=S.thanhphan;renderTp();renderTypes();loadType();$('#pv').innerHTML='';st('');$('#sh-x').focus();if(wide())preview(false)}
-function closeSheet(){saveType();$('#sheet').hidden=true;document.body.style.overflow=''}
+function closeSheet(){$('#b-khop').hidden=true;saveType();$('#sheet').hidden=true;document.body.style.overflow=''}
 $('#b-exp').onclick=openSheet;$('#sh-x').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 
@@ -979,7 +1024,7 @@ $('#b-pdf').onclick=async()=>{
 
 /* lưu lên Google Drive: chỉ chạy khi trang đặt trên GitHub và đã có cấu hình */
 const CFG=window.SUG_CONFIG||{};
-const CLOUD=!!(CFG.API&&CFG.CLIENT_ID)&&!window.claude;
+const CLOUD=!!CFG.goi||(!!(CFG.API&&CFG.CLIENT_ID)&&!window.claude);
 let TOKEN=null,ME=null,waitTk=[];
 try{TOKEN=sessionStorage.getItem('abb-tk')}catch(e){}
 const tkExp=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return 0}};
@@ -991,9 +1036,10 @@ function accUI(msg){
   $('#b-send').hidden=!CLOUD;$('#b-pdf').classList.toggle('y',!CLOUD);
 }
 function gotToken(t){TOKEN=t;try{sessionStorage.setItem('abb-tk',t)}catch(e){}const w=waitTk;waitTk=[];w.forEach(f=>f(t))}
-function needToken(){if(tkOK())return Promise.resolve(TOKEN);
+function needToken(){if(CFG.goi||tkOK())return Promise.resolve(TOKEN);
   return new Promise((res,rej)=>{waitTk.push(res);try{window.google.accounts.id.prompt()}catch(e){}setTimeout(()=>rej(new Error('chưa đăng nhập Google, hãy bấm nút đăng nhập ở đầu trang')),60000)})}
 async function api(action,body){
+  if(CFG.goi)return CFG.goi(action,body||{});
   const tk=await needToken();
   const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,token:tk},body||{}))});
   if(!r.ok)throw new Error('máy chủ Google trả lỗi '+r.status);
@@ -1007,7 +1053,7 @@ async function hello(){
     if(!j.ok){ME=null;accUI(j.loi);return}
     ME=j;S.nguoilap=j.ten;saveS();const nl=$('[data-s=nguoilap]');if(nl)nl.value=j.ten;
     if(j.danhmuc){fillList('#dl-ct',j.danhmuc.toa);fillList('#dl-hm',j.danhmuc.hangmuc);fillList('#dl-nt',j.danhmuc.nhathau)}
-    viecBadge(j.dem);accUI();
+    viecBadge(j.dem);khoBadge(j.kho);accUI();
   }catch(e){accUI('Chưa kết nối được sổ đăng ký: '+e.message)}
 }
 function gisInit(){
@@ -1040,6 +1086,7 @@ $('#b-send').onclick=async()=>{
     st(`Đã lưu phiếu ${j2.so} vào Drive (${j2.thuMuc}) và ghi vào sổ đăng ký.`+bhm);
     if(BHK.includes(cur)){const gone=cur==='kiemtrabh'?photos.filter(x=>x.maLoi):photos.slice();photos=photos.filter(x=>!gone.includes(x));gone.forEach(x=>dbDel(x.id));renderList();
       toast('Đã gửi phiếu '+j2.so+'. Các dòng đã gửi được dọn khỏi màn hình.','Hoàn tác',()=>{photos.push(...gone);gone.forEach(x=>dbPut(x));sortP();renderList()})}else toast('Đã gửi phiếu '+j2.so);
+    if(!BHK.includes(cur)&&cur!=='mucluc'&&cur!=='tomtat'&&!photos.some(p=>/^Sử dụng vật tư:/.test(p.noidung||''))){const bk=$('#b-khop'),noi=uniqV()[0]||'';bk.hidden=false;bk.textContent='Xuất vật tư kho cho phiếu '+j2.so;bk.onclick=()=>{bk.hidden=true;openKho({phieu:j2.so,noi})}}
     if(bhm)hello();
   }catch(e){st('Chưa gửi được: '+(e&&e.message||e)+(ET[cur]&&ET[cur].pend?` Số ${ET[cur].pend.so} vẫn được giữ, bấm gửi lại.`:''))}
   busy(false);$('#b-send').disabled=false;
@@ -1047,7 +1094,7 @@ $('#b-send').onclick=async()=>{
 if(CLOUD){
   ex.so.readOnly=true;ex.so.placeholder='Sổ tự cấp số khi gửi';ex.so.parentElement.firstChild.textContent='Số phiếu (sổ tự cấp khi gửi)';
   $('[data-s=congtrinh]').setAttribute('list','dl-ct');$('[data-s=hangmuc]').setAttribute('list','dl-hm');ex.dv.setAttribute('list','dl-nt');
-  const g=document.createElement('script');g.src='https://accounts.google.com/gsi/client';g.async=true;document.head.append(g);gisInit();
+  const g=document.createElement('script');g.src='https://accounts.google.com/gsi/client';g.async=true;if(CFG.goi){CFG.hello=hello;setTimeout(hello,0)}else{document.head.append(g);gisInit()}
 }
 accUI();renderSent();
 /* việc bảo hành đang mở */
@@ -1084,7 +1131,7 @@ function renderViec(){
 <div class="vc-d">${esc(o.nd)}${o.yc?`<br><i>Yêu cầu: ${esc(o.yc)}</i>`:''}</div>
 <div class="vc-m"><span>${esc(o.ct||'')}</span><span>Nhà thầu: ${esc(o.nt||'chưa ghi')}</span><span>Gửi ${o.gui?fT(o.gui)+' '+fD(o.gui):''}</span><b class="hn">${hanText(o)}</b></div>
 ${o.gc?`<details class="vc-g"><summary>Ghi chú</summary><pre>${esc(o.gc)}</pre></details>`:''}
-<div class="vc-a">${o.tt==='Đã gửi nhà thầu'||o.tt==='Mở lại'?'<button type="button" class="btn" data-va="dang">Nhà thầu đang xử lý</button>':''}<button type="button" class="btn" data-va="nhac">Sao chép tin nhắc</button><button type="button" class="btn y" data-va="dong"${inPhieu.has(o.ma)?' disabled':''}>${inPhieu.has(o.ma)?'Đã thêm vào phiếu kiểm tra':'Kiểm tra & đóng'}</button></div>
+<div class="vc-a">${o.tt==='Đã gửi nhà thầu'||o.tt==='Mở lại'?'<button type="button" class="btn" data-va="dang">Nhà thầu đang xử lý</button>':''}<button type="button" class="btn" data-va="nhac">Sao chép tin nhắc</button><button type="button" class="btn" data-va="kho">Xuất vật tư</button><button type="button" class="btn y" data-va="dong"${inPhieu.has(o.ma)?' disabled':''}>${inPhieu.has(o.ma)?'Đã thêm vào phiếu kiểm tra':'Kiểm tra & đóng'}</button></div>
 </article>`}).join(''):'<p class="vempty">Không có lỗi nào trong nhóm này.</p>';
   const n=inPhieu.size;$('#vi-bar').hidden=!n;$('#vi-sel').textContent=`${n} lỗi đã thêm vào phiếu kiểm tra`;
 }
@@ -1104,6 +1151,7 @@ $('#vi-flt').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#vi-list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-va]');if(!b)return;const ma=b.closest('.vc').dataset.ma;const o=VIEC.items.find(x=>x.ma===ma);if(!o)return;
   if(b.dataset.va==='nhac'){const t=nhacText(o);try{await navigator.clipboard.writeText(t);toast('Đã sao chép tin nhắc. Dán vào nhóm Zalo của nhà thầu.')}catch(x){$('#vi-st').textContent=t;toast('Chưa sao chép tự động được, tin nhắc hiện ở đầu danh sách để anh chép.')}return}
+  if(b.dataset.va==='kho'){openKho({phieu:o.ma,noi:o.vt||''});return}
   b.disabled=true;
   try{if(b.dataset.va==='dang'){const j=await api('capnhat',{ma,tt:'Nhà thầu đang xử lý'});if(!j.ok)throw new Error(j.loi);toast('Đã ghi: nhà thầu đang xử lý '+ma);await loadViec()}
     if(b.dataset.va==='dong'){$('#vi-st').textContent='Đang lấy ảnh trước xử lý của '+ma+'…';await addCheck(ma);$('#vi-st').textContent='';renderViec();toast('Đã thêm '+ma+' vào phiếu kiểm tra. Chụp ảnh sau xử lý ở màn hình chính.')}}
@@ -1129,6 +1177,237 @@ async function bhPayload(){
 }
 if(CLOUD&&location.hash==='#viec')setTimeout(openViec,400);
 
+/* ==================== kho vật tư: xuất, nhập, mượn trả, tồn kho ==================== */
+let KHO=null,KT='xuat',KQF='',KGIO=[],KHD=null,KOK='',KMO='',KTEM=null,KPH='',KNOI='',KGC='',KBAN=false,KCHO=[];
+try{KCHO=JSON.parse(localStorage.getItem('abb-kho-cho')||'[]')}catch(e){}
+const kLuuCho=()=>{try{localStorage.setItem('abb-kho-cho',JSON.stringify(KCHO))}catch(e){}};
+const kId=()=>'K'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const kN=v=>{const s=String(v??'').trim().replace(',','.');return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN};
+const kS=n=>String(Math.round((Number(n)||0)*1000)/1000).replace('.',',');
+const kC=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');
+const kIt=ma=>KHO&&KHO.items.find(i=>i.ma===ma);
+const kQL=()=>KHO&&(KHO.quyen==='Quản lý'||KHO.quyen==='Giữ kho');
+const kSt=m=>{$('#kh-st').textContent=m||''};
+const kTim=(q,loai)=>{const w=kC(q).split(/\s+/).filter(Boolean);return KHO.items.filter(i=>(!loai||i.loai===loai)&&w.every(x=>kC([i.ma,i.ten,i.cho,...(i.ten2||[])].join(' ')).includes(x)))};
+function khoBadge(d){const el=$('#kho-n'),sm=$('#kho-sum');if(!d){el.hidden=true;return}
+  const n=(d.hd||0)+(d.doichieu||0);el.hidden=!n;el.textContent=n;
+  sm.textContent=[d.hd?`${d.hd} hóa đơn chờ xác nhận`:'',d.doichieu?`${d.doichieu} dòng chờ đối chiếu`:'',d.thieu?`${d.thieu} vật tư sắp hết`:'',d.muon?`đang mượn ${d.muon} dụng cụ`:''].filter(Boolean).join(' · ')||'Xuất, nhập, mượn trả dụng cụ, xem tồn kho'}
+async function openKho(x){
+  x=x||{};$('#toast').hidden=true;if(!$('#viec').hidden)closeViec();if(!$('#sheet').hidden)closeSheet();
+  $('#kho').hidden=false;document.body.style.overflow='hidden';try{history.replaceState(null,'','#kho')}catch(e){}
+  if(x.phieu){KPH=x.phieu;KT='xuat';KOK=''}if(x.noi)KNOI=x.noi;if(x.tab)KT=x.tab;
+  if(!CLOUD){kSt('Kho nằm trên sổ đăng ký Google. Hãy mở trang tại caobkdn.github.io/bienban và đăng nhập Google.');return}
+  await loadKho();if(x.ma)kQuet(x.ma);
+}
+function closeKho(){$('#kho').hidden=true;KTEM=null;document.body.style.overflow='';document.body.classList.remove('intem');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+async function kApi(a,b){
+  if(!ME){await needToken();await hello();if(!ME)throw new Error($('#acc-t').textContent)}
+  const j=await api(a,b);if(!j.ok&&j.loi==='Yêu cầu không hợp lệ.')j.loi='Máy chủ chưa có phần Kho. Trưởng Ban quản lý cần cập nhật Apps Script.';return j}
+async function loadKho(im){
+  if(!im)kSt('Đang tải kho…');
+  try{await kGuiCho();const j=await kApi('khoDs');if(!j.ok)throw new Error(j.loi);KHO=j;KTAI=Date.now();if(!j.chuaBat){khoBadge(j.dem);const id=KGIO.id;KGIO=KGIO.filter(g=>kIt(g.ma));KGIO.id=id}kSt(KCHO.length?`${KCHO.length} lần ghi đang chờ gửi vì mất mạng, sẽ tự gửi khi có mạng.`:'');kVe()}
+  catch(e){kSt('Chưa tải được kho: '+(e&&e.message||e))}
+}
+/* tự tải lại mỗi phút và khi quay lại ứng dụng; không chen ngang khi đang nhập dở */
+let KTAI=0,KNGAM=false;
+const kRanh=()=>CLOUD&&ME&&(CFG.goi||tkOK())&&KHO&&!KHO.chuaBat&&!document.hidden&&!$('#kho').hidden&&!KBAN&&!KNGAM&&!KHD&&!KTEM&&!KMO&&KT!=='ql'&&!document.querySelector('body>.dlg:not([hidden]),.kvid')&&!(document.activeElement&&document.activeElement.matches('#kh-b input,#kh-b select'));
+async function kTuTai(cho){if(!kRanh()||Date.now()-KTAI<cho)return;KNGAM=true;
+  try{const j=await api('khoDs');if(j.ok&&!j.chuaBat&&kRanhVe()){KHO=j;KTAI=Date.now();khoBadge(j.dem);const id=KGIO.id;KGIO=KGIO.filter(g=>kIt(g.ma));KGIO.id=id;const y=$('#kho').scrollTop;kVe();$('#kho').scrollTop=y}}catch(e){}finally{KNGAM=false}}
+const kRanhVe=()=>{const n=KNGAM;KNGAM=false;const r=kRanh();KNGAM=n;return r};
+setInterval(()=>kTuTai(55000),15000);document.addEventListener('visibilitychange',()=>kTuTai(5000));
+/* mất mạng khi ở tầng hầm: giữ lại trên máy, có mạng thì tự gửi; mã giao dịch giúp không ghi trùng */
+async function kGuiCho(){
+  while(KCHO.length){let j;try{j=await kApi('khoGhi',KCHO[0])}catch(e){return}
+    const g=KCHO.shift();kLuuCho();if(!j.ok)toast('Lần ghi lúc mất mạng chưa vào sổ: '+j.loi+' ('+g.items.map(i=>i.ten).join(', ')+')')}
+}
+window.addEventListener('online',()=>{if(CLOUD&&ME&&KCHO.length)kGuiCho().then(()=>{if(!$('#kho').hidden)loadKho(true)})});
+
+const kTon=i=>`Còn <b style="display:inline">${kS(i.con)}</b> ${esc(i.dvt)}`;
+const kMeta=i=>[i.cho?'Để ở '+esc(i.cho):'',i.tt&&!/tốt/i.test(i.tt)?esc(i.tt):''].filter(Boolean).join(' · ');
+const kPhong=/HỎNG/i;
+function kVe(){
+  if(!KHO)return;const b=$('#kh-b');
+  if(KHO.chuaBat){$('#kh-tab').innerHTML='';$('#kh-bar').hidden=true;b.innerHTML=KHO.quyen==='Quản lý'?'<div class="box"><b>Kho chưa được bật</b><p class="note">Bấm nút dưới để tạo 3 trang mới trong sổ đăng ký: Kho vật tư, Nhật ký kho, Hóa đơn kho. Các trang cũ giữ nguyên.</p><button class="btn y" data-k="bat" style="margin-top:12px">Bật kho</button></div>':'<p class="vempty">Trưởng Ban quản lý chưa bật mục Kho.</p>';return}
+  const T=[['xuat','Xuất'],['nhap','Nhập',KHO.hoadon.length],['muon','Mượn trả'],['ton','Tồn kho']];if(kQL())T.push(['ql','Quản lý',(KHO.doiChieu||[]).length]);
+  if(!T.some(t=>t[0]===KT))KT='xuat';
+  $('#kh-tab').innerHTML=T.map(([k,l,n])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${k===KT}">${l}${n?`<em>${n}</em>`:''}</button>`).join('');
+  b.innerHTML={xuat:kVXuat,nhap:kVNhap,muon:kVMuon,ton:kVTon,ql:kVQl}[KT]();kNut();
+  if(KTEM)kVeTem();
+}
+function kNut(){const bar=$('#kh-bar'),g=$('#kh-go');let t='',d=false;
+  if(KT==='xuat'&&KGIO.length)t=`Ghi xuất kho (${KGIO.length} vật tư)`;
+  if(KT==='nhap'&&KHD){const n=KHD.items.filter(i=>kHoi(i)).length;const c=KHD.items.filter(i=>!i.bo).length;d=!!n||!c;t=n?`Còn ${n} dòng cần chọn`:c?`Đúng, nhập kho ${c} dòng`:'Chưa có dòng hàng nào'}
+  bar.hidden=!t;g.textContent=t;g.disabled=d||KBAN}
+const kTimH=(ph,quet)=>`<div class="ktim"><input id="kh-q" type="search" value="${esc(KQF)}" placeholder="${ph}" aria-label="${ph}" autocomplete="off">${quet?'<button type="button" class="btn" data-k="quet">Quét mã QR</button>':'<span></span>'}</div>`;
+
+/* --- xuất --- */
+function kVXuat(){
+  const inG=new Set(KGIO.map(g=>g.ma));
+  const L=KQF?kTim(KQF,'Vật tư'):[...new Set([...KHO.hayDung.map(kIt),...KHO.items.filter(i=>i.con>0)])].filter(i=>i&&i.loai==='Vật tư');
+  const nh=[...new Set(KHO.phieu.map(p=>p.nhom))];
+  return KOK+`${kTimH('Tìm vật tư, ví dụ: đèn 30w',1)}
+${KGIO.length?`<div class="kgio"><b>Đang lấy</b><div class="kl">${KGIO.map(g=>{const i=kIt(g.ma);if(!i)return '';const qua=g.sl>i.con;return `<div class="ki" data-ma="${i.ma}"><div><b>${esc(i.ten)}</b><small class="${qua?'do':''}">${qua?`Sổ chỉ còn ${kS(i.con)} ${esc(i.dvt)}`:kTon(i)}</small></div><div class="ksl"><button type="button" class="btn" data-k="bot" aria-label="Bớt">−</button><input inputmode="decimal" data-gsl value="${kS(g.sl)}" aria-label="Số lượng ${esc(i.ten)}"><button type="button" class="btn" data-k="them" aria-label="Thêm">+</button></div></div>`}).join('')}</div>
+<label>Dùng ở đâu<i class="rq">*</i><input id="kh-noi" list="dl-v" value="${esc(KNOI)}" placeholder="Ví dụ: W3 – Hành lang tầng 8"></label>
+<div class="chips">${[...new Set([S.cv,...S.rv,'W1','W2','W3','NOXH'].filter(Boolean))].slice(0,10).map(v=>`<button type="button" data-knoi="${esc(v)}">${esc(v)}</button>`).join('')}</div>
+<label>Dùng cho phiếu nào (nếu có)<select id="kh-ph"><option value="">Không gắn phiếu</option>${KPH&&!KHO.phieu.some(p=>p.so===KPH)?`<option selected value="${esc(KPH)}">${esc(KPH)}</option>`:''}${nh.map(n=>`<optgroup label="${esc(n)}">${KHO.phieu.filter(p=>p.nhom===n).map(p=>`<option value="${esc(p.so)}"${p.so===KPH?' selected':''}>${esc(p.so+(p.mota?' – '+p.mota:''))}</option>`).join('')}</optgroup>`).join('')}</select></label>
+<label>Ghi chú<input id="kh-gc" value="${esc(KGC)}"></label></div>`:KPH?`<p class="note">Xuất cho phiếu <b>${esc(KPH)}</b>. Chọn vật tư bên dưới.</p>`:''}
+<h3 class="kh3">${KQF?`Tìm thấy ${L.length} vật tư`:KHO.hayDung.length?'Hay lấy và đang có trong kho':'Vật tư đang có trong kho'}</h3>
+<div class="kl">${L.slice(0,30).map(i=>`<div class="ki" data-ma="${i.ma}"><div><b>${esc(i.ten)}</b><small class="${i.con<=0?'do':''}">${kTon(i)}${kMeta(i)?' · '+kMeta(i):''}</small></div><button type="button" class="btn${inG.has(i.ma)?'':' y'}" data-k="lay">${inG.has(i.ma)?'Thêm 1':'Lấy'}</button></div>`).join('')||`<p class="vempty">Không có vật tư nào tên như vậy.${KQF&&kTim(KQF,'Dụng cụ').length?' Đây là dụng cụ, hãy xem mục Mượn trả.':''}</p>`}</div>`}
+function kLay(ma,n){const g=KGIO.find(x=>x.ma===ma);if(g)g.sl=Math.round((g.sl+n)*1000)/1000;else if(n>0)KGIO.push({ma,sl:n});KGIO=KGIO.filter(x=>x.sl>0);KOK='';kVe()}
+async function kGhiXuat(vuot){
+  if(KGIO.some(g=>!(g.sl>0))){toast('Số lượng phải lớn hơn 0.');return}
+  if(!KNOI.trim()&&!KPH){toast('Ghi giúp dùng ở đâu hoặc chọn phiếu.');$('#kh-noi').focus();return}
+  if(!KGIO.id)KGIO.id=kId();
+  const goi={loai:'xuat',id:KGIO.id,items:KGIO.map(g=>({ma:g.ma,sl:g.sl,ten:kIt(g.ma).ten})),noi:KNOI.trim(),phieu:KPH,ghichu:KGC,vuot:!!vuot};
+  const xong=(ton,cho)=>{const items=KGIO.map(g=>({i:kIt(g.ma),sl:g.sl}));if(goi.noi){S.rv=[goi.noi,...S.rv.filter(x=>x!==goi.noi)].slice(0,40);saveS();fillDL()}
+    KOKD={items:items.map(x=>({ten:x.i.ten,sl:x.sl,dvt:x.i.dvt})),noi:goi.noi,phieu:goi.phieu};
+    KOK=`<div class="kok"><b>${cho?'Đã giữ trên máy, có mạng sẽ tự gửi':'Đã ghi xuất kho'}</b><ul>${items.map(x=>{const t=(ton||[]).find(y=>y.ma===x.i.ma);return `<li>${esc(x.i.ten)}: ${kS(x.sl)} ${esc(x.i.dvt)}${t?`, còn ${kS(t.ton)}`:''}</li>`}).join('')}</ul><button type="button" class="btn" data-k="nk">Đưa vào Nhật ký bảo trì</button></div>`;
+    KGIO=[];KPH='';KNOI='';KGC='';KQF='';$('#kho').scrollTop=0};
+  try{const j=await kApi('khoGhi',goi);
+    if(!j.ok&&j.thieu){kHoiLai(`<b>Số trên sổ không đủ</b><br>${j.thieu.map(t=>`${esc(t.ten)}: sổ còn ${kS(t.ton)}, đang lấy ${kS(t.can)} ${esc(t.dvt)}`).join('<br>')}<br><br>Nếu ngoài kệ vẫn còn hàng thì cứ ghi. Người giữ kho sẽ được báo để kiểm kê lại.`,'Vẫn ghi xuất',()=>kChay(()=>kGhiXuat(true)));return}
+    if(!j.ok)throw new Error(j.loi);xong(j.ton);await loadKho(true)}
+  catch(e){if(e instanceof TypeError||navigator.onLine===false){KCHO.push(Object.assign(goi,{vuot:true}));kLuuCho();xong(null,true);kVe();kSt(`${KCHO.length} lần ghi đang chờ gửi.`);return}throw e}
+}
+let KOKD=null;
+async function kVaoNhatKy(){const d=KOKD;if(!d)return;
+  const p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),src:null,t:Date.now(),ts:'none',lat:null,lng:null,vitri:d.noi||S.cv||'',thietbi:'',loai:'ht',noidung:'Sử dụng vật tư: '+d.items.map(x=>`${x.ten} (${kS(x.sl)} ${x.dvt})`).join('; '),danhgia:'',kl:'',dvt:'',dg:'',yc:'',nguoi:S.nguoilap};
+  photos.push(p);await dbPut(p);sortP();setMode('bt');cur='nhatky';try{localStorage.setItem('abb-ty',cur)}catch(e){}renderPick();renderList();KOK='';closeKho();
+  const c=list.querySelector(`.card[data-id="${p.id}"]`);if(c)c.scrollIntoView({block:'center'});toast('Đã thêm một dòng vào Nhật ký bảo trì. Chụp thêm ảnh nếu cần rồi bấm Xuất biên bản.')}
+
+/* --- nhập --- */
+const kHoi=i=>{if(i.bo)return '';const o=kIt(i.ma);if(!i.moi&&!o)return 'vt';if(i.moi&&!String(i.ten||'').trim())return 'vt';if(!(i.sl>0))return 'sl';if(i.moi)return String(i.dvt||'').trim()?'':'dv';const a=kC(i.dvt).trim(),b=kC(o.dvt).trim();return i.dvOk||!a||!b||a===b?'':'dv'};
+function kVNhap(){
+  if(KHD)return kVHd();
+  return KOK+`<div class="kbig"><button type="button" class="btn y big" data-k="chup">Chụp hóa đơn</button><button type="button" class="btn big" data-k="chonanh">Chọn ảnh</button></div>
+<button type="button" class="btn" data-k="tay" style="width:100%;margin-top:10px">Nhập tay, không có hóa đơn</button>
+<p class="note">${KHO.coGemini?'Máy đọc tên hàng, số lượng rồi điền sẵn. Anh em kiểm tra và bấm Đúng, kho mới thay đổi.':'Máy đọc hóa đơn chưa được nối, tạm thời dùng Nhập tay.'}${KHO.bot?KHO.daNoiTg?` Cũng có thể gửi ảnh cho bot @${esc(KHO.bot)} trên Telegram.`:'':''}</p>
+${KHO.bot&&!KHO.daNoiTg?`<div class="ki" style="margin-top:12px"><div><b>Gửi hóa đơn qua Telegram</b><small>Nối một lần để bot @${esc(KHO.bot)} biết ai là người mua.</small></div><button type="button" class="btn y" data-k="noitg">Nối Telegram</button></div>`:''}
+${KHO.hoadon.length?`<h3 class="kh3">Hóa đơn chờ xác nhận</h3><div class="kl">${KHO.hoadon.map(h=>`<div class="ki" data-hd="${esc(h.ma)}"><div><b>${esc(h.ma)}${h.ngay?' · '+esc(h.ngay.split('-').reverse().join('/')):''}</b><small>${h.dong} dòng · ${esc(h.nguoi)} gửi qua ${esc(h.nguon)} ${fT(h.t)} ${fD(h.t)}</small></div><button type="button" class="btn y" data-k="xemhd">Xem</button></div>`).join('')}</div>`:''}`}
+function kVHd(){const h=KHD;
+  return `${h.anh?`<details class="sigm"${h.mo?' open':''}><summary>Xem ảnh hóa đơn${h.ma?' '+esc(h.ma):''}</summary><img class="kanh" alt="Ảnh hóa đơn" src="data:image/jpeg;base64,${esc(h.anh)}"></details>`:''}
+<div class="g2"><label>Nơi bán<input data-h="ban" value="${esc(h.ban)}" placeholder="Ví dụ: Diệu Hương"></label><label>Ngày hóa đơn<input type="date" data-h="ngay" value="${esc(h.ngay)}"></label></div>
+<div class="kl" style="margin-top:14px">${h.items.map((i,n)=>{const q=kHoi(i),o=kIt(i.ma);
+  if(i.bo)return `<div class="khd bo" data-n="${n}"><div class="kh"><s>${esc(i.doc||i.ten||'Dòng trống')}</s><button type="button" class="lnk" data-k="lai">Lấy lại</button></div></div>`;
+  const ds=i.tim?kTim(i.tim).slice(0,6).map(x=>x.ma):(i.goi||[]);
+  const vt=i.sua||q==='vt'&&!i.moi;
+  return `<div class="khd${q?' ch':''}" data-n="${n}"><div class="kh"><div><b>${n+1}. ${esc(o&&!i.moi?o.ten:i.ten||i.doc||'Dòng mới')}</b>${i.moi?'<div class="dc">Hàng mới, sẽ thêm vào danh mục</div>':''}${i.doc&&o&&!i.moi&&kC(i.doc)!==kC(o.ten)?`<div class="dc">Hóa đơn ghi: ${esc(i.doc)}</div>`:''}</div><button type="button" class="lnk" data-k="bo">Bỏ dòng</button></div>
+${vt?`<div class="cau">Là món nào trong kho?</div><div class="seg">${ds.map(kIt).filter(Boolean).map(x=>`<button type="button" data-kma="${x.ma}" aria-pressed="${x.ma===i.ma}">${esc(x.ten)} (còn ${kS(x.ton)})</button>`).join('')}<button type="button" data-k="moi">Hàng mới</button></div><label>Tìm trong kho<input data-i="tim" value="${esc(i.tim||'')}" placeholder="Gõ tên vật tư"></label>`:`<button type="button" class="lnk" data-k="doi">Đổi sang món khác</button>`}
+${i.moi?`<div class="row2"><label>Tên ghi vào kho<input data-i="ten" value="${esc(i.ten||'')}"></label><label>Loại<select data-i="loai"><option>Vật tư</option><option${i.loai==='Dụng cụ'?' selected':''}>Dụng cụ</option></select></label></div>`:''}
+${q==='sl'&&(i.slOpt||[]).length?`<div class="cau">Số lượng đọc chưa chắc, chọn số đúng:</div><div class="seg">${i.slOpt.map(v=>`<button type="button" data-ksl="${v}">${kS(v)}</button>`).join('')}</div>`:''}
+${q==='dv'&&!i.moi?`<div class="cau">Hóa đơn ghi ${kS(i.sl)} ${esc(i.dvt)}, kho tính theo ${esc(o.dvt)}. Sửa lại số lượng theo ${esc(o.dvt)} nếu cần.</div><div class="seg"><button type="button" data-k="dvok">Nhập ${kS(i.sl)} ${esc(o.dvt)}</button></div>`:''}
+<div class="row2"><label>Số lượng<i class="rq">*</i><input inputmode="decimal" data-i="sl" value="${i.sl?kS(i.sl):''}"></label><label>Đơn vị<input data-i="dvt" list="dl-u" value="${esc(o&&!i.moi&&(i.dvOk||!i.dvt)?o.dvt:i.dvt||'')}"${o&&!i.moi&&(i.dvOk||!i.dvt||!q)?' readonly':''}></label></div>
+${q==='dv'&&i.moi&&(i.dvOpt||[]).length?`<div class="chips">${i.dvOpt.map(v=>`<button type="button" data-kdv="${esc(v)}">${esc(v)}</button>`).join('')}</div>`:''}
+<label>Đơn giá, đồng (nếu có)<input inputmode="numeric" data-i="gia" value="${i.gia?fmtM(i.gia):''}"></label></div>`}).join('')}</div>
+<div class="go"><button type="button" class="btn" data-k="themdong">+ Thêm dòng</button><button type="button" class="btn" data-k="huyhd">${h.ma?'Hủy hóa đơn':'Bỏ, không nhập'}</button></div>${h.ma?'<button type="button" class="lnk" data-k="desau">Để sau, quay lại danh sách</button>':''}`}
+const kDongMoi=()=>({doc:'',ma:'',moi:false,ten:'',sl:null,dvt:'',goi:[],slOpt:[],dvOpt:[]});
+async function kDocAnh(file){if(!file)return;kSt('Đang đọc hóa đơn, khoảng 10 đến 30 giây…');KOK='';
+  const u=URL.createObjectURL(file);let b;try{b=await smallB64(u,1600)}catch(e){throw new Error('Không mở được ảnh này.')}finally{URL.revokeObjectURL(u)}
+  const j=await kApi('khoAnh',{anh:b});if(!j.ok)throw new Error(j.loi);KHD=Object.assign(j.hd,{mo:true});kSt('');kVe();$('#kho').scrollTop=0}
+async function kXemHd(ma){const j=await kApi('khoHd',{ma});if(!j.ok)throw new Error(j.loi);KT='nhap';KHD=Object.assign(j.hd,{mo:true});kVe();$('#kho').scrollTop=0}
+async function kNhap(trung){const h=KHD;if(!h.ma&&!h.id)h.id=kId();
+  const j=await kApi('khoNhap',{ma:h.ma,id:h.id,ban:h.ban,ngay:h.ngay,trung:!!trung,items:h.items.map(i=>({doc:i.doc,ma:i.ma,moi:i.moi,ten:i.ten,bo:i.bo,sl:i.sl,dvt:i.dvt,dvOk:i.dvOk,gia:i.gia,loai:i.loai}))});
+  if(j.trung){kHoiLai(`<b>Có thể nhập trùng</b><br>${esc(j.loi)}`,'Vẫn nhập',()=>kChay(()=>kNhap(true)));return}
+  if(!j.ok)throw new Error(j.loi);
+  KHD=null;KOK=`<div class="kok"><b>Đã nhập kho${j.ma?' – '+esc(j.ma):''}</b><ul>${(j.ton||[]).map(t=>`<li>${esc(t.ten)}: tồn ${kS(t.ton)} ${esc(t.dvt)}</li>`).join('')}</ul><div class="dc">Người giữ kho sẽ đối chiếu hàng thực nhận.</div></div>`;$('#kho').scrollTop=0;await loadKho(true)}
+
+/* --- mượn trả --- */
+function kVMuon(){const dc=KQF?kTim(KQF,'Dụng cụ'):KHO.items.filter(i=>i.loai==='Dụng cụ');
+  const ds=[];KHO.items.forEach(i=>i.muon.forEach(m=>ds.push({i,m})));ds.sort((a,b)=>a.m.tu-b.m.tu);
+  const hang=dc.filter(i=>i.ton>0),het=dc.length-hang.length;
+  return KOK+`${kTimH('Tìm dụng cụ, ví dụ: thang',1)}
+${ds.length?`<h3 class="kh3">Đang cho mượn</h3><div class="kl">${ds.map(({i,m})=>{const n=Math.floor((Date.now()-m.tu)/864e5),toi=m.email===KHO.email;return `<div class="ki" data-ma="${i.ma}" data-em="${esc(m.email)}"><div><b>${esc(i.ten)}</b><small class="${n>=KHO.hanMuon?'do':''}">${esc(toi?'Anh/chị đang mượn':m.ten)} · ${kS(m.sl)} ${esc(i.dvt)} · ${n?n+' ngày':'hôm nay'}${m.noi?' · '+esc(m.noi):''}</small></div>${toi||kQL()?'<div><button type="button" class="btn y" data-k="tra">Trả</button> <button type="button" class="btn" data-k="trahong">Trả, hỏng</button></div>':''}</div>`}).join('')}</div>`:''}
+<h3 class="kh3">Dụng cụ trong kho</h3><div class="kl">${hang.map(i=>`<div class="ki" data-ma="${i.ma}"><div><b>${esc(i.ten)}</b><small class="${i.con<=0||kPhong.test(i.tt)?'do':''}">${i.con>0?kTon(i):'Đang có người mượn'}${kMeta(i)?' · '+kMeta(i):''}</small></div>${i.con>0&&!kPhong.test(i.tt)?'<button type="button" class="btn y" data-k="muon">Mượn</button>':''}</div>`).join('')||'<p class="vempty">Không có dụng cụ nào.</p>'}</div>
+${het?`<p class="note">${het} dụng cụ khác đang ghi tồn bằng 0 trên sổ, xem ở mục Tồn kho.</p>`:''}`}
+async function kMuonTra(loai,ma,x){const j=await kApi('khoGhi',Object.assign({loai,id:kId(),items:[{ma,sl:1}],noi:loai==='muon'?(S.cv||''):''},x||{}));if(!j.ok)throw new Error(j.loi);toast((loai==='muon'?'Đã ghi mượn: ':'Đã ghi trả: ')+kIt(ma).ten);await loadKho(true)}
+
+/* --- tồn kho --- */
+let KLOC='all';
+function kVTon(){let L=KQF?kTim(KQF):KHO.items.slice();const sl=KHO.items.filter(i=>i.thieu).length;
+  if(KLOC==='thieu')L=L.filter(i=>i.thieu);if(KLOC==='het')L=L.filter(i=>i.ton<=0);if(KLOC==='vt')L=L.filter(i=>i.loai==='Vật tư');if(KLOC==='dc')L=L.filter(i=>i.loai==='Dụng cụ');
+  return `${kTimH('Tìm theo tên, mã, chỗ để',1)}<div class="vflt">${[['all',`Tất cả (${KHO.items.length})`],['vt','Vật tư'],['dc','Dụng cụ'],['thieu',`Sắp hết (${sl})`],['het','Tồn bằng 0']].map(([k,l])=>`<button type="button" data-kloc="${k}" aria-pressed="${k===KLOC}">${l}</button>`).join('')}</div>
+<div class="kl">${L.slice(0,200).map(i=>`<div class="ki" data-ma="${i.ma}"><div><b>${esc(i.ten)}</b><small class="${i.ton<=0?'do':i.thieu?'va':''}">${i.ma} · tồn ${kS(i.ton)} ${esc(i.dvt)}${i.muon.length?` (cho mượn ${kS(i.ton-i.con)})`:''}${i.min?` · tối thiểu ${kS(i.min)}`:''}${kMeta(i)?' · '+kMeta(i):''}</small></div><button type="button" class="btn" data-k="mo" aria-expanded="${KMO===i.ma}">${KMO===i.ma?'Thu lại':'Chi tiết'}</button>${KMO===i.ma?kCT(i):''}</div>`).join('')||'<p class="vempty">Không có mục nào.</p>'}</div>`}
+function kCT(i){const nk=KHO.nhatky.filter(n=>n.ma===i.ma).slice(0,12);const D={Xuất:'−',Nhập:'+',Mượn:'mượn ',Trả:'trả '};
+  return `<div class="kf">${i.ten2.length?`<small>Tên gọi khác: ${esc(i.ten2.join('; '))}</small>`:''}${nk.map(n=>`<div class="knk"><div>${esc(n.loai)} · ${esc(n.nguoi)}<br><span>${fT(n.t)} ${fD(n.t)}${n.noi?' · '+esc(n.noi):''}${n.phieu?' · phiếu '+esc(n.phieu):''}${n.gc?' · '+esc(n.gc):''}</span></div><b>${D[n.loai]||(n.sl>0?'+':n.sl<0?'−':'')}${kS(Math.abs(n.sl))}</b></div>`).join('')||'<p class="note">Chưa có lượt nhập, xuất nào.</p>'}
+${kQL()?`<div class="g2"><label>Đếm thực tế trên kệ (${esc(i.dvt)})<input data-kk inputmode="decimal" placeholder="Sổ ghi ${kS(i.con)}"></label><label>Mức tối thiểu để nhắc<input data-min inputmode="decimal" value="${i.min!=null?kS(i.min):''}"></label><label>Chỗ để<input data-cho value="${esc(i.cho)}" placeholder="Ví dụ: Kho W3, kệ A2"></label></div><div class="go"><button type="button" class="btn y" data-k="luuvt">Lưu</button><button type="button" class="btn" data-k="tem1">Tem QR</button></div>`:''}</div>`}
+
+/* --- quản lý --- */
+function kVQl(){if(KTEM)return '<div class="ktim"><b>Tem QR dán lên kệ</b><button type="button" class="btn" data-k="dongtem">Quay lại</button></div><p class="note">Một tờ A4 in được khoảng 20 tem. Quét bằng máy ảnh điện thoại hoặc nút Quét mã QR trong ứng dụng.</p><button type="button" class="btn y" data-k="in" style="margin-top:10px">In tem</button><div class="ktem" id="kh-tem">Đang tạo tem…</div>';
+  const d=KHO.doiChieu||[],c=KHO.cai,th=new Date(),m=th.getFullYear()+'-'+p2(th.getMonth()+1);
+  const B=(xong,ten,mt,k,nut,chan)=>`<li><div><b>${ten}</b>${mt}</div>${xong?'<span class="xong">Đã xong</span>':`<button type="button" class="btn y" data-k="${k}"${chan?' disabled':''}>${nut}</button>`}</li>`;
+  return KOK+`<h3 class="kh3">Đối chiếu hàng thực nhận${d.length?` (${d.length})`:''}</h3>${d.length?`<div class="kl">${d.map((x,n)=>`<div class="ki" data-dc="${n}"><div><b>${esc(x.ten)}</b><small>${esc(x.nguoi)} nhập ${fT(x.t)} ${fD(x.t)}${x.hd?' · '+esc(x.hd):''}${x.ban?' · '+esc(x.ban):''}</small></div>${x.cuaToi?'<small>Hàng anh/chị mua, người khác đối chiếu</small>':`<div style="display:grid;grid-template-columns:72px auto;gap:6px"><input inputmode="decimal" data-tn value="${kS(x.sl)}" aria-label="Thực nhận ${esc(x.ten)}"><button type="button" class="btn y" data-k="dc">Đủ</button></div>`}</div>`).join('')}</div><p class="note">Số trong ô là số trên hóa đơn. Nhận thiếu hoặc thừa thì sửa lại theo số thực nhận.</p>`:'<p class="note">Không có hàng nào chờ đối chiếu.</p>'}
+<h3 class="kh3">Báo cáo và tem</h3><div class="g2"><label>Báo cáo nhập xuất tồn tháng<input type="month" id="kh-th" value="${m}"></label></div><div class="go"><button type="button" class="btn y" data-k="bc">Lập báo cáo tháng</button><button type="button" class="btn" data-k="tem">Tem QR cho kệ</button></div>
+${c?`<h3 class="kh3">Cài đặt kho</h3><div class="box kcai" style="margin-top:8px"><ol>
+${B(c.danhmuc>0,'Chuyển danh mục từ sổ cũ',c.danhmuc?`${c.danhmuc} mã trong kho`:c.soCu?'Đã có đường dẫn sổ cũ, bấm để chuyển. Sổ cũ chỉ được đọc, không bị sửa.':'Dán đường dẫn sổ cũ vào dòng KHO_SO_CU của trang Cấu hình, rồi bấm Làm mới.','chuyen','Chuyển',!c.soCu)}
+<li><div><b>Máy đọc hóa đơn Gemini</b>${c.gemini?'Đã có mã kết nối':'Dán mã lấy ở Google AI Studio vào dòng GEMINI_KEY của trang Cấu hình.'}</div><span class="${c.gemini?'xong':''}">${c.gemini?'Đã xong':'Chưa có'}</span></li>
+${B(c.bot,'Nối bot Telegram của kho',c.bot?'@'+esc(KHO.bot):c.token?'Đã có mã bot, bấm để nối.':'Tạo bot mới ở @BotFather, dán mã vào dòng KHO_BOT_TOKEN của trang Cấu hình.','noibot','Nối bot',!c.token)}
+<li><div><b>Nhóm Telegram của kho</b>${c.nhom?'Đã nối nhóm':'Thêm bot vào nhóm, cho làm quản trị viên, rồi gõ /noinhom trong nhóm.'}</div><span class="${c.nhom?'xong':''}">${c.nhom?'Đã xong':'Chưa có'}</span></li></ol></div>`:''}`}
+const kLib=(u,ok)=>ok()?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=()=>ok()?res():rej(new Error('Không tải được thư viện.'));s.onerror=()=>rej(new Error('Không tải được thư viện, kiểm tra mạng.'));document.head.append(s)});
+async function kVeTem(){await kLib('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',()=>typeof window.qrcode==='function');const el=$('#kh-tem');if(!el)return;
+  el.innerHTML=KTEM.map(kIt).filter(Boolean).map(i=>{const q=window.qrcode(0,'M');q.addData('https://caobkdn.github.io/bienban/#kho-'+i.ma);q.make();return `<div>${q.createSvgTag({cellSize:4,margin:8,scalable:true})}<b>${esc(i.ten)}</b><span>${i.ma}${i.cho?' · '+esc(i.cho):''} · ${esc(i.dvt)}</span></div>`}).join('')}
+
+/* --- quét mã --- */
+function kQuet(t){const m=String(t).match(/kho-?((?:VT|DC)\d+|HD\d+)/i)||String(t).match(/^((?:VT|DC|HD)\d+)$/i);if(!m){toast('Mã này không phải tem của kho.');return}
+  const ma=m[1].toUpperCase();if(ma.startsWith('HD')){kChay(()=>kXemHd(ma));return}
+  const i=kIt(ma);if(!i){toast('Không có mã '+ma+' trong kho.');return}
+  if(i.loai==='Dụng cụ'){KT='muon';KQF=i.ten;KOK='';kVe();return}KT='xuat';KQF='';kLay(ma,KGIO.some(g=>g.ma===ma)?0:1);toast(i.ten+': nhập số lượng và nơi dùng.')}
+async function kMoQuet(){await kLib('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',()=>typeof window.jsQR==='function');
+  let st0;try{st0=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){throw new Error('Chưa mở được máy ảnh. Cho phép trang dùng máy ảnh, hoặc quét bằng ứng dụng Máy ảnh của điện thoại.')}
+  const d=document.createElement('div');d.className='kvid';d.innerHTML='<video playsinline muted></video><div class="kh0"></div><p>Đưa mã QR vào khung vàng</p><button type="button" class="btn">Đóng</button>';document.body.append(d);
+  const v=d.querySelector('video'),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let on=true;const tat=()=>{on=false;st0.getTracks().forEach(t=>t.stop());d.remove()};d.querySelector('button').onclick=tat;v.srcObject=st0;await v.play();
+  const vong=()=>{if(!on)return;if(v.videoWidth){const k=Math.min(1,640/v.videoWidth);c.width=v.videoWidth*k;c.height=v.videoHeight*k;x.drawImage(v,0,0,c.width,c.height);const r=window.jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){tat();kQuet(r.data);return}}setTimeout(vong,120)};vong()}
+
+/* --- điều khiển chung --- */
+function kHoiLai(html,nut,fn){const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div role="alertdialog"><p>${html}</p><div class="go"><button class="btn" type="button">Quay lại</button><button class="btn y" type="button">${nut}</button></div></div>`;const [a,b]=d.querySelectorAll('button');a.onclick=()=>d.remove();b.onclick=()=>{d.remove();fn()};document.body.append(d);a.focus()}
+async function kChay(fn){if(KBAN)return;KBAN=true;kNut();kSt('Đang xử lý…');try{await fn();if($('#kh-st').textContent==='Đang xử lý…')kSt('')}catch(e){const m='Chưa làm được: '+(e&&e.message||e);kSt(m);toast(m)}finally{KBAN=false;kNut()}}
+const kPt=(a,b,tb)=>kChay(async()=>{const j=await kApi(a,b);if(!j.ok)throw new Error(j.loi);await loadKho(true);toast(typeof tb==='function'?tb(j):tb)});
+$('#b-kho').onclick=e=>{e.stopPropagation();openKho()};$('#kh-x').onclick=closeKho;$('#kh-r').onclick=()=>loadKho();
+$('#kh-tab').onclick=e=>{const b=e.target.closest('button');if(!b)return;KT=b.dataset.t;KQF='';KOK='';KTEM=null;kVe();$('#kho').scrollTop=0};
+$('#kh-go').onclick=()=>kChay(()=>KT==='xuat'?kGhiXuat():kNhap());
+for(const id of ['#f-hd','#f-hd2'])$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)kChay(()=>kDocAnh(f))});
+let kqT;
+$('#kh-b').addEventListener('input',e=>{const t=e.target;
+  if(t.id==='kh-q'){clearTimeout(kqT);kqT=setTimeout(()=>{KQF=t.value;kVe();const q=$('#kh-q');q.focus();q.setSelectionRange(q.value.length,q.value.length)},180);return}
+  if(t.id==='kh-noi')KNOI=t.value;if(t.id==='kh-gc')KGC=t.value;if(t.id==='kh-ph')KPH=t.value;
+  if(t.dataset.gsl!==undefined){const g=KGIO.find(x=>x.ma===t.closest('[data-ma]').dataset.ma);g.sl=kN(t.value)||0}
+  if(t.dataset.h&&KHD)KHD[t.dataset.h]=t.value;
+  if(t.dataset.i&&KHD){const i=KHD.items[t.closest('[data-n]').dataset.n],k=t.dataset.i;
+    if(k==='sl')i.sl=kN(t.value)||null;else if(k==='gia')i.gia=Number(t.value.replace(/\D/g,''))||null;else if(k==='tim'){i.tim=t.value;clearTimeout(kqT);const n=t.closest('[data-n]').dataset.n;kqT=setTimeout(()=>{kVe();const q=$(`#kh-b [data-n="${n}"] [data-i=tim]`);if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},200)}else i[k]=t.value;kNut()}
+  if(t.dataset.tn!==undefined){const x=KHO.doiChieu[t.closest('[data-dc]').dataset.dc];t.nextElementSibling.textContent=kN(t.value)===x.sl?'Đủ':'Lệch'}
+});
+$('#kh-b').addEventListener('change',e=>{const t=e.target;if(t.dataset.i&&t.dataset.i!=='tim'||t.dataset.gsl!==undefined)setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches('#kh-b input,#kh-b select'))kVe()},150)});
+$('#kh-b').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.knoi){KNOI=b.dataset.knoi;$('#kh-noi').value=KNOI;return}
+  if(b.dataset.kloc){KLOC=b.dataset.kloc;kVe();return}
+  const ce=b.closest('[data-n]'),i=ce&&KHD?KHD.items[ce.dataset.n]:null;
+  if(i){const d=b.dataset;if(d.kma){i.ma=d.kma;i.moi=false;i.sua=false;i.tim=''}if(d.ksl)i.sl=Number(d.ksl);if(d.kdv)i.dvt=d.kdv;
+    if(d.k==='moi'){i.moi=true;i.ma='';i.sua=false;i.ten=i.ten||i.doc||i.tim||'';if(!i.dvt&&(i.dvOpt||[]).length===1)i.dvt=i.dvOpt[0]}if(d.k==='doi'){i.sua=true;i.moi=false;if(i.ma&&!i.goi.includes(i.ma))i.goi=[i.ma,...i.goi]}if(d.k==='bo'){if(!i.doc&&!i.ten&&!i.ma)KHD.items.splice(ce.dataset.n,1);else i.bo=true}if(d.k==='lai')i.bo=false;if(d.k==='dvok')i.dvOk=true;kVe();return}
+  const me=b.closest('[data-ma]'),ma=me&&me.dataset.ma,k=b.dataset.k;
+  if(k==='lay'||k==='them')kLay(ma,1);else if(k==='bot')kLay(ma,-1);
+  else if(k==='quet')kChay(kMoQuet);else if(k==='nk')kChay(kVaoNhatKy);
+  else if(k==='chup')$('#f-hd').click();else if(k==='chonanh')$('#f-hd2').click();
+  else if(k==='tay'){KOK='';KHD={ma:'',ban:'',ngay:ymd(Date.now()),items:[kDongMoi()]};kVe()}
+  else if(k==='themdong'){KHD.items.push(kDongMoi());kVe()}
+  else if(k==='desau'){KHD=null;loadKho(true)}
+  else if(k==='huyhd'){const h=KHD;if(!h.ma){KHD=null;kVe();return}kHoiLai(`<b>Hủy hóa đơn ${esc(h.ma)}?</b><br>Kho không thay đổi. Muốn nhập lại thì gửi ảnh lần nữa.`,'Hủy hóa đơn',()=>{KHD=null;kPt('khoHuyHd',{ma:h.ma},'Đã hủy hóa đơn '+h.ma)})}
+  else if(k==='xemhd')kChay(()=>kXemHd(b.closest('[data-hd]').dataset.hd));
+  else if(k==='noitg')kChay(async()=>{const j=await kApi('khoNoiTg');if(!j.ok)throw new Error(j.loi);kHoiLink('Mở Telegram, bấm <b>Bắt đầu</b> là xong. Đường dẫn chỉ dùng một lần, trong 15 phút.','Mở Telegram',j.link)});
+  else if(k==='muon')kChay(()=>kMuonTra('muon',ma));
+  else if(k==='tra'||k==='trahong')kChay(()=>kMuonTra('tra',ma,{nguoiMuon:me.dataset.em,hong:k==='trahong'}));
+  else if(k==='mo'){KMO=KMO===ma?'':ma;kVe()}
+  else if(k==='luuvt'){const q=s=>me.querySelector(s).value,kk=q('[data-kk]').trim();if(kk&&isNaN(kN(kk))){toast('Số đếm chưa đúng.');return}
+    const mn=q('[data-min]').trim(),cho=q('[data-cho]');kChay(async()=>{let j=await kApi('khoSua',{ma,min:mn===''?null:kN(mn),cho});if(!j.ok)throw new Error(j.loi);let m='Đã lưu.';if(kk){j=await kApi('khoKiemKe',{ma,thuc:kN(kk)});if(!j.ok)throw new Error(j.loi);m=j.lech?`Đã kiểm kê, lệch ${j.lech>0?'+':'−'}${kS(Math.abs(j.lech))} so với sổ.`:'Đã kiểm kê, khớp sổ.'}await loadKho(true);toast(m)})}
+  else if(k==='tem1'){KTEM=[ma];KT='ql';kVe()}else if(k==='tem'){KTEM=KHO.items.map(x=>x.ma);kVe()}else if(k==='dongtem'){KTEM=null;kVe()}
+  else if(k==='in'){document.body.classList.add('intem');window.print();setTimeout(()=>document.body.classList.remove('intem'),1000)}
+  else if(k==='dc'){const r=b.closest('[data-dc]'),x=KHO.doiChieu[r.dataset.dc],sl=kN(r.querySelector('[data-tn]').value);if(isNaN(sl)){toast('Số thực nhận chưa đúng.');return}kPt('khoDoiChieu',{row:x.row,id:x.id,ma:x.ma,sl},j=>j.lech?'Đã ghi lệch so với hóa đơn.':'Đã đối chiếu đủ.')}
+  else if(k==='bc')kChay(async()=>{const j=await kApi('khoBaoCao',{thang:$('#kh-th').value});if(!j.ok)throw new Error(j.loi);KOK=`<div class="kok"><b>Đã lập trang "${esc(j.tab)}" trong sổ đăng ký</b><div class="dc">${j.n} mã, bố cục như sổ cũ.</div>${/^https:\/\//.test(j.url)?`<a class="lnk" href="${esc(j.url)}" target="_blank" rel="noopener">Mở sổ</a>`:''}</div>`;kVe();$('#kho').scrollTop=0});
+  else if(k==='bat')kPt('khoBat',{},'Đã bật kho.');
+  else if(k==='chuyen')kPt('khoChuyen',{},j=>`Đã chuyển ${j.n} mã: ${j.vt} vật tư, ${j.dc} dụng cụ.`);
+  else if(k==='noibot')kPt('khoNoiBot',{url:CFG.API},j=>'Đã nối bot @'+j.bot);
+});
+function kHoiLink(html,nut,link){const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div role="alertdialog"><p>${html}</p><div class="go"><button class="btn" type="button">Đóng</button><a class="btn y" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(link)}">${nut}</a></div></div>`;d.onclick=e=>{if(e.target.closest('button,a'))setTimeout(()=>{d.remove();loadKho(true)},300)};document.body.append(d)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#kho').hidden&&!document.querySelector('body>.dlg:not([hidden])'))closeKho()});
+const kHash=()=>{const m=location.hash.match(/^#kho(?:-((?:VT|DC|HD)\d+))?$/i);if(m&&CLOUD)openKho({ma:m[1]})};
+window.addEventListener('hashchange',kHash);setTimeout(kHash,400);
 
 /* khởi động */
 fillDL();renderPick();

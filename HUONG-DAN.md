@@ -76,3 +76,47 @@ Sửa xong phải **Triển khai → Quản lý các bản triển khai → sử
 - Dung lượng miễn phí của Gmail dùng chung cho Gmail, Drive và Ảnh. Mỗi phiếu PDF khoảng 0,3–3 MB.
 - Chữ ký mẫu vẫn chỉ lưu trên từng điện thoại, không gửi lên Google.
 - Thư mục HỒ SƠ BIÊN BẢN SUG không chia sẻ bằng đường dẫn công khai, vì ảnh có thể chụp trong căn hộ cư dân.
+
+---
+
+## Bước E. Bật mục Kho vật tư
+
+Làm một lần, khoảng 30 phút, bằng tài khoản **sugbqltn@gmail.com**.
+
+### E1. Cập nhật máy chủ
+
+1. Mở sổ đăng ký → **Tiện ích mở rộng → Apps Script**. Chép mã cũ ra một tệp để dành, rồi dán đè toàn bộ `apps-script/Code.gs` mới. Bấm **Lưu**.
+2. **Triển khai → Quản lý các bản triển khai → bút chì → Phiên bản: Mới → Triển khai**. Địa chỉ `/exec` giữ nguyên.
+3. Mở ứng dụng bằng tài khoản Quản lý → **Kho vật tư → Bật kho**. Sổ có thêm 3 trang: **Kho vật tư, Nhật ký kho, Hóa đơn kho**. Trang **Cấu hình** có thêm các dòng KHO_… và GEMINI_…
+
+### E2. Chuyển danh mục từ sổ cũ
+
+1. Dán đường dẫn sổ kho cũ vào dòng **KHO_SO_CU** của trang Cấu hình.
+2. Trong ứng dụng: **Kho vật tư → Quản lý → Chuyển**. Sổ cũ chỉ được đọc, không bị sửa.
+3. Kiểm kê một lượt trước khi giao cho nhân viên: **Tồn kho → Chi tiết → Đếm thực tế trên kệ → Lưu**.
+
+### E3. Máy đọc hóa đơn
+
+1. Mở https://aistudio.google.com, tạo mã kết nối (API key).
+2. Dán vào dòng **GEMINI_KEY** của trang Cấu hình. Không gửi mã này cho ai, không dán vào chat.
+
+Gói miễn phí có giới hạn số ảnh và Google được dùng nội dung gửi lên để cải thiện sản phẩm, nên chỉ chụp phần bảng hàng và ngày.
+
+### E4. Bot Telegram của kho (bot riêng, không dùng chung với bot bảo hành)
+
+1. Trên Telegram, nhắn **@BotFather** → `/newbot` → đặt tên. Dán mã bot vào dòng **KHO_BOT_TOKEN** của trang Cấu hình.
+2. Trong ứng dụng: **Kho vật tư → Quản lý → Nối bot**.
+3. **Kho vật tư → Nhập → Nối Telegram** để bot biết anh là Quản lý. Mỗi nhân viên mua hàng cũng làm bước này một lần.
+4. Tạo nhóm kho, thêm bot, cho bot làm **quản trị viên**, rồi gõ `/noinhom` trong nhóm.
+
+### E5. Phân quyền
+
+Trang **Nhân viên**, cột Quyền: bạn giữ kho chọn **Giữ kho**. Quyền này được đối chiếu hàng nhập, kiểm kê, in tem QR, lập báo cáo tháng.
+
+| Việc | Ai làm |
+|---|---|
+| Xuất vật tư, mượn và trả dụng cụ | Nhân viên |
+| Gửi hóa đơn, bấm Đúng | Người mua |
+| Đối chiếu hàng thực nhận, kiểm kê | Người giữ kho |
+
+Không sửa tay trang **Nhật ký kho**. Nếu đã lỡ sửa, chạy hàm **tinhLaiTonKho** để tính lại cột tồn.
