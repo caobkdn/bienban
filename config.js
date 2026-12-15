@@ -3,6 +3,6 @@
 // Hai giá trị này để công khai cũng không sao: muốn gửi phiếu vẫn phải đăng nhập Google
 // bằng email có tên trong trang "Nhân viên" của sổ đăng ký.
 window.SUG_CONFIG = {
-  API: '',        // Địa chỉ ứng dụng web Apps Script, dạng https://script.google.com/macros/s/.../exec
+  API: 'https://script.google.com/macros/s/AKfycbyxNqbfGH4vrny-QzSX4CKpfrcOjC-RYXw5zf_8VcAMXW8g9Wg7fOqkvYorZ0_Uqyuo/exec',   // Nơi nhận phiếu (Apps Script)
   CLIENT_ID: '289092126099-quifbs8l1v2g1q3dmcd0nbi6g0e2o9if.apps.googleusercontent.com'   // Mã đăng nhập Google
 };
