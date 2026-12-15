@@ -1161,24 +1161,50 @@ function khoTinNhan(m) {
   if (!chu || !u) { if (rieng && !u) khoNhan(m.chat.id, 'Mở ứng dụng, mục <b>Kho</b>, bấm <b>Nối Telegram</b> để bắt đầu: ' + APP_URL + '#kho'); return; }
   // Trả lời câu hỏi "Số khác", "Tìm trong kho"
   const tl = m.reply_to_message && m.reply_to_message.message_id;
-  const h = khoBang(TAB_HD, HD_COT.length).map(khoHdObj).reverse().find(x => x.tt === HD_CHO && x.cho && x.cho.c === m.chat.id && x.cho.u === m.from.id && (tl ? x.cho.m === tl : rieng));
+  const h = khoBang(TAB_HD, HD_COT.length).map(khoHdObj).reverse().find(x => x.tt === HD_CHO && x.cho && x.cho.c === m.chat.id && x.cho.u === m.from.id && (tl ? x.cho.m === tl : rieng || (x.cho.f === 'sl' && /^\d+([.,]\d+)?(\s+\S{1,10})?$/.test(chu))));
   if (!h) { if (rieng) khoNhan(m.chat.id, 'Gửi ảnh hóa đơn để nhập kho. Xuất kho và mượn dụng cụ thì làm trong ứng dụng: ' + APP_URL + '#kho'); return; }
-  const it = h.items[h.cho.i], f = h.cho.f;
-  if (f === 'sl') {
-    const n = khoSo(chu.replace(/[^\d.,]/g, ''));
-    if (!n || n <= 0) { khoNhan(m.chat.id, 'Chưa hiểu số lượng, gõ lại một con số giúp, ví dụ 12.', { force_reply: true, selective: true }, { reply_to_message_id: m.message_id }); return; }
-    it.sl = n;
-  } else if (f === 'dv') it.dvt = khoCat(chu, 20);
-  else if (f === 'ten') { it.ten = khoCat(chu, 120); it.moi = true; it.ma = ''; }
-  else {
+  const it = h.items[h.cho.i], f = h.cho.f, hoiCu = h.cho;
+  // Gõ chưa đúng dạng thì hỏi lại ngay, câu trả lời kế tiếp tính cho câu hỏi mới này
+  const lai = cau => { const r = khoNhan(m.chat.id, cau, { force_reply: true, selective: true }, { reply_to_message_id: m.message_id }); if (r) { h.cho.m = r.message_id; khoLuuHd(h); } };
+  if (f === 'ngay') {
+    const d = chu.match(/^(\d{1,2})[\/\-. ](\d{1,2})(?:[\/\-. ](\d{2}|\d{4}))?$/), nam = d && (d[3] ? (d[3].length === 2 ? '20' + d[3] : d[3]) : fmt(new Date(), 'yyyy'));
+    const ng = d ? khoNgay(nam + '-' + d[2].padStart(2, '0') + '-' + d[1].padStart(2, '0')) : '';
+    if (!ng) { lai('Chưa hiểu ngày, gõ lại theo dạng 15/12/2026 giúp.'); return; }
+    h.ngay = ng;
+  } else if (f === 'sl') {
+    const n = khoTachSo(chu);
+    if (!n) { lai('Chưa hiểu số lượng, gõ lại một con số giúp, ví dụ 12.'); return; }
+    it.sl = n.sl; if (n.dvt) khoDatDonVi(it, n.dvt);
+  } else if (f === 'dv') khoDatDonVi(it, chu);
+  else if (f === 'ten') khoDatTen(it, chu);
+  else if (f === 'ca') {
+    const d = chu.match(/^(.+?)\s*[,;]\s*(\d+(?:[.,]\d+)?)\s*[,;]?\s*([^\d,;]*)$/), n = d && khoTachSo(d[2]);
+    if (!n) { lai('Chưa hiểu, gõ lại theo dạng: Đèn rọi chuột, 2, cây'); return; }
+    khoDatTen(it, d[1]); it.sl = n.sl; if (d[3].trim()) khoDatDonVi(it, d[3]);
+  } else {
     const t = khoTinh(), ds = Object.keys(t.m).map(k => t.m[k]).filter(o => o.hd);
     it.goi = khoGoiY(chu, ds, 5);
     if (!it.goi.length) khoNhan(m.chat.id, 'Không thấy "' + htmlEsc(chu) + '" trong kho.');
   }
-  h.cho = null; khoLuuHd(h); khoVeLai(h);
+  h.cho = null;
+  tgK('deleteMessage', { chat_id: hoiCu.c, message_id: hoiCu.m });
+  khoVeCuoi(h);
+}
+/* Sửa tay một dòng hóa đơn */
+function khoTachSo(s) {
+  const m = String(s).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/), n = m && khoSo(m[1]);
+  return n && n > 0 && n <= 1000000 ? { sl: khoTron(n), dvt: /^[^\d]{1,20}$/.test(m[2]) ? m[2].trim() : '' } : null;
+}
+function khoDatDonVi(it, s) { it.dvt = khoCat(s, 20); it.dvOk = false; }
+function khoDatTen(it, s) {
+  const t = khoTinh(), ds = Object.keys(t.m).map(k => t.m[k]).filter(o => o.hd), co = khoTrungTen(s, ds);
+  it.doc = it.ten = khoCat(s, 120); it.bo = false;
+  it.ma = co ? co.ma : ''; it.goi = co ? [co.ma] : khoGoiY(s, ds, 3);
+  it.moi = !co && !it.goi.length; // không giống món nào trong kho thì là hàng mới luôn
+  if (it.moi && !it.dvt && it.dvOpt.length === 1) it.dvt = it.dvOpt[0];
 }
 /* Dựng tin nhắn: danh sách hàng, rồi hỏi từng chỗ chưa chắc */
-function khoVeTin(h, sua) {
+function khoVeTin(h, sua, dongSua) {
   const t = khoTinh(), con = [];
   const dong = h.items.map((i, n) => {
     const q = khoHoi(i, t); if (q) con.push([n, q]);
@@ -1188,22 +1214,38 @@ function khoVeTin(h, sua) {
   const nut = (chu, d) => ({ text: String(chu).slice(0, 60), callback_data: 'k:' + h.ma + ':' + d });
   const hang = a => { const r = []; for (let i = 0; i < a.length; i += 3) r.push(a.slice(i, i + 3)); return r; };
   let tin = '<b>Hóa đơn ' + h.ma + (h.ngay ? ' ngày ' + h.ngay.split('-').reverse().join('/') : '') + '</b>' + (h.ban ? ' – ' + htmlEsc(h.ban) : '') + '\nNgười mua: ' + htmlEsc(h.nguoi) + '\n\n' + dong.join('\n') + '\n\n', kb;
-  if (sua) return { tin: tin + '<b>Sửa dòng nào?</b>', kb: { inline_keyboard: hang(h.items.map((i, n) => nut('Dòng ' + (n + 1), 's:' + n))).concat([[nut('Quay lại', 'v')]]) } };
+  if (sua && dongSua != null) {
+    const i = h.items[dongSua];
+    return { tin: tin + '<b>Sửa dòng ' + (dongSua + 1) + ' – ' + htmlEsc(i.doc) + ':</b> chọn chỗ cần sửa rồi gõ tay.', kb: { inline_keyboard: i.bo ? [[nut('Lấy lại dòng này', 'e:' + dongSua + ':lai')], [nut('Quay lại', 'sua')]] : [
+      [nut('✏️ Tên hàng', 'e:' + dongSua + ':ten'), nut('✏️ Số lượng', 'e:' + dongSua + ':sl'), nut('✏️ Đơn vị', 'e:' + dongSua + ':dv')],
+      [nut('⌨️ Gõ lại cả dòng', 'e:' + dongSua + ':ca')], [nut('Chọn món trong kho', 'e:' + dongSua + ':mon'), nut('Bỏ dòng', 'e:' + dongSua + ':bo')], [nut('Quay lại', 'sua')]] } };
+  }
+  if (sua) return { tin: tin + '<b>Sửa dòng nào?</b>', kb: { inline_keyboard: hang(h.items.map((i, n) => nut((n + 1) + '. ' + (i.doc.length > 16 ? i.doc.slice(0, 15) + '…' : i.doc), 's:' + n))).concat([[nut('Ngày hóa đơn', 'ng'), nut('Quay lại', 'v')]]) } };
   if (con.length) {
     const n = con[0][0], q = con[0][1], i = h.items[n], o = t.m[i.ma];
     const dau = '<b>Dòng ' + (n + 1) + ' – ' + htmlEsc(i.doc) + ':</b> ';
-    if (q === 'vt') { tin += dau + 'là món nào trong kho?'; kb = (i.goi || []).filter(m => t.m[m]).map((m, j) => [nut(t.m[m].ten + ' (còn ' + khoChu(t.m[m].ton) + ')', n + ':g:' + j + ':' + m)]).concat([[nut('Hàng mới', n + ':m'), nut('Tìm trong kho', n + ':t')], [nut('Bỏ dòng này', n + ':b')]]); }
-    else if (q === 'sl') { tin += dau + 'số lượng bao nhiêu?'; kb = hang((i.slOpt || []).map(v => nut(khoChu(v), n + ':n:' + v))).concat([[nut('Số khác', n + ':nk')]]); }
-    else if (o && !i.moi) { tin += dau + 'hóa đơn ghi <b>' + khoChu(i.sl) + ' ' + htmlEsc(i.dvt) + '</b>, kho tính theo <b>' + htmlEsc(o.dvt) + '</b>. Nhập bao nhiêu ' + htmlEsc(o.dvt) + '?'; kb = [[nut(khoChu(i.sl) + ' ' + o.dvt, n + ':dk'), nut('Số khác', n + ':dn')]]; }
-    else { tin += dau + 'đơn vị tính là gì?'; kb = hang(((i.dvOpt || []).length ? i.dvOpt : ['cái', 'bộ', 'm', 'cuộn', 'bì', 'kg']).map(v => nut(v, n + ':d:' + khoCat(v, 8)))).concat([[nut('Đơn vị khác', n + ':dt')]]); }
+    if (q === 'vt') { tin += dau + 'là món nào trong kho?'; kb = (i.goi || []).filter(m => t.m[m]).map((m, j) => [nut(t.m[m].ten + ' (còn ' + khoChu(t.m[m].ton) + ')', n + ':g:' + j + ':' + m)]).concat([[nut('Hàng mới', n + ':m'), nut('Tìm trong kho', n + ':t')], [nut('✏️ Sửa tên', 'e:' + n + ':ten'), nut('Bỏ dòng này', n + ':b')]]); }
+    else if (q === 'sl') { tin += dau + 'số lượng bao nhiêu?'; kb = hang((i.slOpt || []).map(v => nut(khoChu(v), n + ':n:' + v))).concat([[nut('✏️ Gõ số lượng', n + ':nk')]]); }
+    else if (o && !i.moi) { tin += dau + 'hóa đơn ghi <b>' + khoChu(i.sl) + ' ' + htmlEsc(i.dvt) + '</b>, kho tính theo <b>' + htmlEsc(o.dvt) + '</b>. Nhập bao nhiêu ' + htmlEsc(o.dvt) + '?'; kb = [[nut(khoChu(i.sl) + ' ' + o.dvt, n + ':dk'), nut('✏️ Gõ số khác', n + ':dn')]]; }
+    else { tin += dau + 'đơn vị tính là gì?'; kb = hang(((i.dvOpt || []).length ? i.dvOpt : ['cái', 'bộ', 'm', 'cuộn', 'bì', 'kg']).map(v => nut(v, n + ':d:' + khoCat(v, 8)))).concat([[nut('✏️ Gõ đơn vị', n + ':dt')]]); }
     if (con.length > 1) tin += '\n<i>Còn ' + con.length + ' chỗ cần chọn.</i>';
-    kb.push([nut('🔄 Đọc lại ảnh', 'dl'), nut('Hủy hóa đơn', 'h')]);
-  } else { tin += '<b>Đúng không?</b>'; kb = [[nut('✅ Đúng, nhập kho', 'ok')], [nut('✏️ Sửa', 'sua'), nut('Hủy', 'h')]]; }
+    kb.push([nut('✏️ Sửa chữ', 'sua'), nut('🔄 Đọc lại ảnh', 'dl')], [nut('Hủy hóa đơn', 'h')]);
+  } else { tin += '<b>Đúng không?</b>'; kb = [[nut('✅ Đúng, nhập kho', 'ok')], [nut('✏️ Sửa chữ', 'sua'), nut('Hủy', 'h')]]; }
   return { tin: tin, kb: { inline_keyboard: kb } };
 }
-function khoVeLai(h, sua) {
-  const v = khoVeTin(h, sua);
+function khoVeLai(h, sua, dongSua) {
+  const v = khoVeTin(h, sua, dongSua);
   if (h.tin) tgK('editMessageText', { chat_id: h.tin.c, message_id: h.tin.m, text: v.tin, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: v.kb });
+}
+/* Sau khi gõ tay: đưa tin hóa đơn xuống cuối khung chat cho dễ thấy, xóa tin cũ */
+function khoVeCuoi(h) {
+  const cu = h.tin, v = khoVeTin(h);
+  if (!cu) { khoLuuHd(h); return; }
+  const moi = khoNhan(cu.c, v.tin, v.kb);
+  if (moi) h.tin = { c: cu.c, m: moi.message_id };
+  khoLuuHd(h);
+  if (!moi) { khoVeLai(h); return; }
+  if (!tgK('deleteMessage', { chat_id: cu.c, message_id: cu.m })) tgK('editMessageText', { chat_id: cu.c, message_id: cu.m, text: 'Hóa đơn ' + h.ma + ': xem tin mới nhất ở dưới.' });
 }
 function khoNutBam(q) {
   const bao = (s, to) => tgK('answerCallbackQuery', Object.assign({ callback_query_id: q.id }, s ? { text: s, show_alert: !!to } : {}));
@@ -1228,14 +1270,28 @@ function khoNutBam(q) {
   if (a === 'dl') { bao('Đang đọc lại, chờ vài giây'); khoDocLai(h); khoVeLai(h); return; }
   if (a === 'sua') { bao(); khoVeLai(h, true); return; }
   if (a === 'v') { bao(); khoVeLai(h); return; }
-  if (a === 's') { const i = h.items[Number(p[3])]; if (i) { if (i.ma && i.goi.indexOf(i.ma) < 0) i.goi = [i.ma].concat(i.goi).slice(0, 3); if (i.sl && i.slOpt.indexOf(i.sl) < 0) i.slOpt = [i.sl].concat(i.slOpt).slice(0, 4); if (i.dvt && i.dvOpt.indexOf(i.dvt) < 0) i.dvOpt = [i.dvt].concat(i.dvOpt).slice(0, 4); i.ma = ''; i.moi = false; i.bo = false; i.sl = null; i.dvOk = false; } khoLuuHd(h); bao(); khoVeLai(h); return; }
+  if (a === 's') { bao(); if (h.items[Number(p[3])]) khoVeLai(h, true, Number(p[3])); return; }
+  const nhac = '<a href="tg://user?id=' + q.from.id + '">' + htmlEsc(q.from.first_name || u.ten) + '</a>: ';
+  const hoi = (n, loai, cau) => { bao(); if (h.cho) tgK('deleteMessage', { chat_id: h.cho.c, message_id: h.cho.m }); const r = khoNhan(cu.c, nhac + cau, { force_reply: true, selective: true }); h.cho = r ? { c: cu.c, m: r.message_id, i: n, f: loai, u: q.from.id } : null; khoLuuHd(h); };
+  if (a === 'ng') return hoi(0, 'ngay', 'gõ ngày hóa đơn, ví dụ 15/12/2026.');
+  if (a === 'e') {
+    const n = Number(p[3]), i = h.items[n], ten = i && '"' + htmlEsc(i.doc) + '"';
+    if (!i) { bao(); return; }
+    if (p[4] === 'ten') return hoi(n, 'ten', 'gõ tên đúng của dòng ' + (n + 1) + ' (đang đọc là ' + ten + ').');
+    if (p[4] === 'sl') return hoi(n, 'sl', 'gõ số lượng đúng của ' + ten + ', ví dụ 10 hoặc 10 sợi.');
+    if (p[4] === 'dv') return hoi(n, 'dv', 'gõ đơn vị tính của ' + ten + ', ví dụ cây, bì, m.');
+    if (p[4] === 'ca') return hoi(n, 'ca', 'gõ lại cả dòng ' + (n + 1) + ' theo dạng <b>tên, số lượng, đơn vị</b>. Ví dụ: Đèn rọi chuột, 2, cây');
+    if (p[4] === 'bo') i.bo = true;
+    if (p[4] === 'lai') i.bo = false;
+    if (p[4] === 'mon') { if (i.ma && i.goi.indexOf(i.ma) < 0) i.goi = [i.ma].concat(i.goi).slice(0, 3); i.ma = ''; i.moi = false; i.dvOk = false; }
+    h.cho = null; khoLuuHd(h); bao(); khoVeLai(h); return;
+  }
   const n = Number(a), i = h.items[n], f = p[3], t = khoTinh();
   if (!i) { bao(); return; }
-  const hoi = (loai, cau) => { bao(); const r = khoNhan(cu.c, (q.from.username ? '@' + htmlEsc(q.from.username) + ' ' : '') + cau, { force_reply: true, selective: true }); h.cho = r ? { c: cu.c, m: r.message_id, i: n, f: loai, u: q.from.id } : null; khoLuuHd(h); };
-  if (f === 't') return hoi('tim', 'Trả lời tin này bằng tên cần tìm cho dòng "' + htmlEsc(i.doc) + '".');
-  if (f === 'nk') return hoi('sl', 'Trả lời tin này bằng số lượng của "' + htmlEsc(i.doc) + '".');
-  if (f === 'dn') { i.dvOk = true; i.sl = null; i.slOpt = []; return hoi('sl', 'Trả lời tin này bằng số lượng tính theo ' + htmlEsc(t.m[i.ma].dvt) + '.'); }
-  if (f === 'dt') return hoi('dv', 'Trả lời tin này bằng đơn vị tính của "' + htmlEsc(i.doc) + '".');
+  if (f === 't') return hoi(n, 'tim', 'gõ tên cần tìm trong kho cho "' + htmlEsc(i.doc) + '".');
+  if (f === 'nk') return hoi(n, 'sl', 'gõ số lượng của "' + htmlEsc(i.doc) + '", ví dụ 10 hoặc 10 sợi.');
+  if (f === 'dn') { i.dvOk = true; i.sl = null; i.slOpt = []; return hoi(n, 'sl', 'gõ số lượng của "' + htmlEsc(i.doc) + '" tính theo ' + htmlEsc(t.m[i.ma].dvt) + '.'); }
+  if (f === 'dt') return hoi(n, 'dv', 'gõ đơn vị tính của "' + htmlEsc(i.doc) + '".');
   if (f === 'g' && t.m[p[5]]) { i.ma = p[5]; i.moi = false; }
   else if (f === 'm') { i.moi = true; i.ma = ''; i.ten = i.ten || i.doc; if (!i.dvt && i.dvOpt.length === 1) i.dvt = i.dvOpt[0]; }
   else if (f === 'b') i.bo = true;
