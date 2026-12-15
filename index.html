@@ -184,7 +184,8 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 .go3{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:12px}
 .tpr,.kyr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;margin-top:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .tpr input,.kyr input,.kyr select{margin:0}.tpr input:first-child,.kyr input:first-child{grid-column:1/3}.xb{min-height:44px;padding:0;font-size:20px}
-.kyr select{grid-column:2/4}.btn.sm{min-height:40px;font-size:14px;margin-top:8px}
+.kyr select{grid-column:2/4}.kya{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}.kya .btn{min-height:40px;font-size:13.5px;padding:0 12px;border-color:var(--y);color:var(--y)}.kyp{min-height:40px;display:flex;align-items:center;font-size:13px;color:var(--mute)}.kyp img{max-height:40px;max-width:120px;background:#fff;border-radius:6px;padding:2px 6px}
+@media(max-width:420px){.kya{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kyp{grid-column:1/-1}}.btn.sm{min-height:40px;font-size:14px;margin-top:8px}
 .types .stp{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--y);margin-top:8px}
 @media(max-width:999px){.sheet .types{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.ty{padding:10px 12px}.ty b{font-size:14px;line-height:1.3}.ty:not([aria-pressed=true]) span{display:none}.ty[aria-pressed=true]{grid-column:1/-1}}
 @media(min-width:1000px){.sx{display:grid;grid-template-columns:420px minmax(0,1fr);gap:28px;align-items:start}#pv{position:sticky;top:8px;margin-top:10px;max-height:calc(100vh - 16px);overflow-y:auto;padding:4px 4px 0}.shh{position:sticky;top:0;background:var(--bg);z-index:2}}
@@ -637,13 +638,14 @@ const saveSig=()=>{try{localStorage.setItem('abb-sig',JSON.stringify(SIG));retur
 const kyLines=()=>String(ex.ky.value||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,4).map(l=>{const q=l.split('|');return [q[0].trim(),(q[1]||'').trim()]});
 const norm=s=>String(s||'').trim().toLocaleLowerCase('vi');
 function sigFor(o,i,name){const v=o.sg&&o.sg[i];if(v==='none')return null;const s=v?SIG.find(x=>x.id===v):(name?SIG.find(x=>norm(x.name)===norm(name)):null);return s||null}
+const kyRowH=(a,b,s)=>`<div class="kyr"><input data-k="a" value="${esc(a)}" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}</select><div class="kya"><span class="kyp">${s?`<img src="${s.src}" alt="Chữ ký đang chọn">`:'<i>Chưa chèn chữ ký</i>'}</span><button type="button" class="btn" data-act="draw">Ký trực tiếp</button><button type="button" class="btn" data-act="img">Tải ảnh chữ ký</button></div></div>`;
 function renderSigSel(){
   const o=ET[cur];if(!o)return;o.sg=o.sg||{};const L=kyLines();
-  $('#sigsel').innerHTML=L.map(([a,b],i)=>{const s=sigFor(o,i,b);return `<div class="kyr" data-i="${i}"><input data-k="a" value="${esc(a)}" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}<option value="__draw">+ Ký trực tiếp cho người này</option><option value="__img">+ Tải ảnh chữ ký cho người này</option></select></div>`}).join('')
-    +(L.length<4?'<button type="button" class="btn sm" id="ky-add">+ Thêm người ký</button>':'')
-    +(SIG.length?'':'<p class="note">Chưa có chữ ký mẫu. Mở mục "Chữ ký mẫu đã lưu" bên dưới để tạo.</p>');
-  $('#siglist').innerHTML=SIG.map(x=>`<div class="sgi"><img src="${x.src}" alt=""><span>${esc(x.name)}</span><button class="btn" type="button" data-del="${esc(x.id)}">Xóa</button></div>`).join('');
+  $('#sigsel').innerHTML=L.map(([a,b],i)=>kyRowH(a,b,sigFor(o,i,b))).join('')
+    +(L.length<4?'<button type="button" class="btn sm" id="ky-add">+ Thêm người ký</button>':'');
+  $('#siglist').innerHTML=SIG.length?SIG.map(x=>`<div class="sgi"><img src="${x.src}" alt=""><span>${esc(x.name)}</span><button class="btn" type="button" data-del="${esc(x.id)}">Xóa</button></div>`).join(''):'<p class="note">Chưa có chữ ký mẫu nào.</p>';
 }
+const kyPrev=r=>{const v=r.querySelector('select').value,s=SIG.find(x=>x.id===v);r.querySelector('.kyp').innerHTML=s?`<img src="${s.src}" alt="Chữ ký đang chọn">`:'<i>Chưa chèn chữ ký</i>'};
 function kySync(){
   const o=ET[cur];if(!o)return;const sg={},lines=[];
   for(const r of $('#sigsel').querySelectorAll('.kyr')){const a=r.querySelector('[data-k=a]').value.trim(),b=r.querySelector('[data-k=b]').value.trim();if(!a&&!b)continue;sg[lines.length]=r.querySelector('select').value;lines.push(a+' | '+b)}
@@ -652,15 +654,20 @@ function kySync(){
 $('#sigsel').addEventListener('input',e=>{if(e.target.matches('input'))kySync()});
 $('#sigsel').addEventListener('change',e=>{
   const r=e.target.closest('.kyr');
-  if(r&&e.target.matches('select')&&e.target.value.startsWith('__')){const rows=[...$('#sigsel').querySelectorAll('.kyr')];padTarget=rows.indexOf(r);const nm=r.querySelector('[data-k=b]').value.trim();const mode=e.target.value;e.target.value='none';kySync();
-    if(mode==='__draw')openPad(null,nm);else{padName=nm;$('#f-sg').click()}return}
   if(r&&e.target.dataset.k==='b'){const sel=r.querySelector('select');if(sel.value==='none'){const m=SIG.find(x=>norm(x.name)===norm(e.target.value));if(m)sel.value=m.id}}
-  kySync();
+  if(r)kyPrev(r);kySync();
 });
 $('#sigsel').addEventListener('click',e=>{
-  if(e.target.id==='ky-add'){e.target.insertAdjacentHTML('beforebegin',`<div class="kyr"><input data-k="a" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" placeholder="Họ tên" list="dl-nm"><select data-k="s"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}">Chèn chữ ký: ${esc(x.name)}</option>`).join('')}<option value="__draw">+ Ký trực tiếp cho người này</option><option value="__img">+ Tải ảnh chữ ký cho người này</option></select></div>`);const rows=$('#sigsel').querySelectorAll('.kyr');rows[rows.length-1].querySelector('input').focus();if(rows.length>=4)e.target.remove();return}
+  if(e.target.id==='ky-add'){e.target.insertAdjacentHTML('beforebegin',kyRowH('','',null));const rows=$('#sigsel').querySelectorAll('.kyr');rows[rows.length-1].querySelector('input').focus();if(rows.length>=4)e.target.remove();return}
+  const act=e.target.closest('[data-act]');
+  if(act){const r=act.closest('.kyr');const a=r.querySelector('[data-k=a]'),b=r.querySelector('[data-k=b]');
+    if(!a.value.trim()&&!b.value.trim()){toast('Nhập chức danh hoặc họ tên người ký trước.');a.focus();return}
+    kySync();const rows=[...$('#sigsel').querySelectorAll('.kyr')].filter(x=>x.querySelector('[data-k=a]').value.trim()||x.querySelector('[data-k=b]').value.trim());
+    padTarget=rows.indexOf(r);const nm=b.value.trim();
+    if(act.dataset.act==='draw')openPad(null,nm);else{padName=nm;$('#f-sg').click()}return}
   const d=e.target.closest('[data-del]');if(d&&d.closest('.kyr')){d.closest('.kyr').remove();kySync();renderSigSel()}
 });
+
 
 /* thành phần tham gia: mỗi người một dòng */
 const tpRows=()=>String(ex.tp.value||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const q=l.replace(/^[-–•+]\s*/,'').split(/\s*\|\s*|\s+–\s+/);return [q[0]||'',q[1]||'',q[2]||'']});
