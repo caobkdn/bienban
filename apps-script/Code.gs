@@ -507,8 +507,9 @@ const HD_COT = ['Mã hóa đơn', 'Thời điểm', 'Người gửi', 'Email', '
 const H = { ma: 1, t: 2, nguoi: 3, email: 4, ban: 5, ngay: 6, dong: 7, tt: 8, anh: 9, dl: 10, hash: 11, nguon: 12 };
 const HD_CHO = 'Chờ xác nhận', HD_XONG = 'Đã nhập', HD_HUY = 'Đã hủy';
 const NV_TG = 6; // cột "Telegram ID" trong trang Nhân viên
-// Loại nhanh trước (khoảng 1 giây), loại chậm hơn (khoảng 25 giây) để dự phòng
-const GEMINI_MAC_DINH = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+// Đã thử trên hóa đơn viết tay thật 15/12/2026: gemini-3-flash-preview đọc đúng ngày và số lượng, 3-4 giây.
+// Hai loại sau để dự phòng: flash-lite nhanh nhưng đọc chữ viết tay kém, 3.6-flash chậm.
+const GEMINI_MAC_DINH = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 
 const khoSo = v => { if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v == null ? '' : v).trim().replace(/\s/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
 const khoTron = n => Math.round(n * 1000) / 1000;
@@ -808,6 +809,8 @@ function khoLoiNhac(ds) {
     '5. ma_vat_tu: mã trong DANH MỤC KHO nếu cùng một món hàng. chac_vat_tu chỉ là true khi cùng loại và cùng thông số. Nguồn 12V-33A tương đương nguồn 12V-400W. Không có thì để rỗng và ghi tối đa 3 mã gần giống vào ma_goi_y.\n' +
     '6. ngay dạng YYYY-MM-DD, không thấy thì rỗng. Ảnh không phải hóa đơn hoặc quá mờ thì doc_duoc là false.\n' +
     '7. "40F" là 40 phân, tức 40 cm. Asia, Rạng Đông, Điện Quang, Panasonic, Sino là tên hãng. Dòng bị gạch bỏ thì không lấy.\n' +
+    '8. Hôm nay là ' + fmt(new Date(), 'yyyy-MM-dd') + '. Ngày hóa đơn thường trong vòng 60 ngày gần đây và không ở tương lai.\n' +
+    '9. Tên hàng hay gặp ở cửa hàng điện nước, dùng để nhận mặt chữ, không phải để đoán: đèn rọi chuột, hắc vuông, dây led 220, nguồn 12V, dây rút, đèn búp, downlight, CB, khởi động từ, băng keo, ống PVC, co, tê, lơ, van khóa.\n' +
     'DANH MỤC KHO (mã | tên | đơn vị | tên gọi khác):\n' +
     ds.map(o => [o.ma, o.ten, o.dvt, o.ten2.join(', ')].join(' | ').replace(/\n/g, ' ')).join('\n');
 }
@@ -817,7 +820,7 @@ function khoGoiGemini(b64, mime, ds) {
   const rieng = cfg('GEMINI_MODEL');
   const ms_ = (rieng ? [rieng] : []).concat(GEMINI_MAC_DINH).filter((v, i, a) => a.indexOf(v) === i);
   // Google đổi tên trường theo phiên bản, nên thử lần lượt các cách yêu cầu JSON
-  const cach = [{ responseMimeType: 'application/json' }, { responseFormat: { text: { mimeType: 'application/json', schema: KHO_LUOC_DO } } }, {}];
+  const cach = [{ responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } }, { responseMimeType: 'application/json' }, { responseFormat: { text: { mimeType: 'application/json', schema: KHO_LUOC_DO } } }, {}];
   const bd = Date.now();
   let loi = '';
   for (const md of ms_) {
@@ -884,6 +887,8 @@ function khoLuuHd(h) {
   sh.getRange(h.row, H.dl).setValue(JSON.stringify({ items: h.items, cho: h.cho, tin: h.tin }));
 }
 const khoNgay = s => { const m = String(s || '').match(/^(20\d\d)-(\d\d)-(\d\d)$/); return m && Number(m[2]) <= 12 && Number(m[3]) <= 31 ? s : ''; };
+// Ngày máy đọc mà quá 120 ngày hoặc ở tương lai thì nhiều khả năng đọc nhầm, để trống còn hơn ghi sai
+const khoNgayDoc = s => { const d = khoNgay(s), n = d ? (Date.now() - new Date(d + 'T00:00:00+07:00').getTime()) / 864e5 : 0; return d && n >= 0 && n <= 120 ? d : ''; };
 
 function khoTaoHd(b64, mime, hash, u, nguon) {
   const cu = khoBang(TAB_HD, HD_COT.length).find(x => hash && x.r[H.hash - 1] === hash && x.r[H.tt - 1] !== HD_HUY);
@@ -899,7 +904,7 @@ function khoTaoHd(b64, mime, hash, u, nguon) {
     const ma = 'HD' + String(ds.reduce((a, x) => Math.max(a, parseInt(String(x.r[H.ma - 1]).slice(2), 10) || 0), 0) + 1).padStart(4, '0');
     const anh = f.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime || 'image/jpeg', ma + '.jpg'));
     const sh = ss().getSheetByName(TAB_HD);
-    sh.appendRow([ma, new Date(), u.ten, u.email, khoO(khoCat(g.noi_ban, 80)), khoNgay(g.ngay), items.length, HD_CHO, anh.getUrl(), JSON.stringify({ items: items }), hash, nguon]);
+    sh.appendRow([ma, new Date(), u.ten, u.email, khoO(khoCat(g.noi_ban, 80)), khoNgayDoc(g.ngay), items.length, HD_CHO, anh.getUrl(), JSON.stringify({ items: items }), hash, nguon]);
     return { hd: khoHd(ma) };
   });
 }
@@ -915,6 +920,16 @@ function khoNhanAnh(req, u) {
     }
     return khoXemHd({ ma: (r.hd || r.trung).ma }, u);
   } catch (e) { return { ok: false, loi: e.message }; }
+}
+/* Đọc lại ảnh đã lưu của một hóa đơn chưa nhập kho */
+function khoDocLai(h) {
+  const m = String(h.anh).match(/\/d\/([\w-]+)/);
+  if (!m) throw new Error('Không thấy ảnh của hóa đơn ' + h.ma + '.');
+  const t = khoTinh(), g = khoGoiGemini(Utilities.base64Encode(DriveApp.getFileById(m[1]).getBlob().getBytes()), 'image/jpeg', Object.keys(t.m).map(k => t.m[k]).filter(o => o.hd));
+  const items = khoChuanHoa(g, t);
+  if (g.doc_duoc === false || !items.length) throw new Error('Đọc lại chưa được, chụp lại ảnh rõ hơn giúp.');
+  h.items = items; h.ngay = khoNgayDoc(g.ngay); h.ban = khoCat(g.noi_ban, 80) || h.ban; h.cho = null;
+  khoLuuHd(h);
 }
 function khoXemHd(req, u) {
   const h = khoHd(req.ma);
@@ -1097,6 +1112,8 @@ function khoWebhook(e) {
   return xong;
 }
 function khoTinNhan(m) {
+  // Nhóm thường được nâng lên siêu nhóm (hay gặp khi cho bot làm quản trị viên) thì mã nhóm đổi, phải cập nhật theo
+  if (m.migrate_to_chat_id) { if (String(m.chat.id) === cfg('KHO_CHAT_ID')) setCfg('KHO_CHAT_ID', String(m.migrate_to_chat_id)); return; }
   if (!m.from || m.from.is_bot) return;
   const rieng = m.chat.type === 'private', chu = String(m.text || '').trim();
   const noi = chu.match(/^\/start(?:@\w+)?\s+([0-9a-f]{20})$/);
@@ -1115,7 +1132,9 @@ function khoTinNhan(m) {
   if (/^\/noinhom/.test(chu) && !rieng) {
     if (!u || u.quyen !== 'Quản lý') { khoNhan(m.chat.id, 'Chỉ Quản lý đã nối Telegram mới nối được nhóm.'); return; }
     setCfg('KHO_CHAT_ID', String(m.chat.id));
-    khoNhan(m.chat.id, '✅ Đã nối nhóm này với kho Kỹ thuật. Gửi ảnh hóa đơn vào đây để nhập kho.');
+    const me = tgK('getMe'), mb = me && tgK('getChatMember', { chat_id: m.chat.id, user_id: me.id });
+    khoNhan(m.chat.id, /^(administrator|creator)$/.test((mb && mb.status) || '') ? '✅ Đã nối nhóm này với kho Kỹ thuật. Gửi ảnh hóa đơn vào đây để nhập kho.'
+      : '⚠️ Đã nối nhóm, nhưng bot <b>chưa phải quản trị viên</b> nên chưa thấy được ảnh. Vào thông tin nhóm → Quản trị viên → Thêm quản trị viên → chọn bot này, rồi gõ lại /noinhom để kiểm tra.');
     return;
   }
   if (!rieng && String(m.chat.id) !== cfg('KHO_CHAT_ID')) return;
@@ -1178,7 +1197,7 @@ function khoVeTin(h, sua) {
     else if (o && !i.moi) { tin += dau + 'hóa đơn ghi <b>' + khoChu(i.sl) + ' ' + htmlEsc(i.dvt) + '</b>, kho tính theo <b>' + htmlEsc(o.dvt) + '</b>. Nhập bao nhiêu ' + htmlEsc(o.dvt) + '?'; kb = [[nut(khoChu(i.sl) + ' ' + o.dvt, n + ':dk'), nut('Số khác', n + ':dn')]]; }
     else { tin += dau + 'đơn vị tính là gì?'; kb = hang(((i.dvOpt || []).length ? i.dvOpt : ['cái', 'bộ', 'm', 'cuộn', 'bì', 'kg']).map(v => nut(v, n + ':d:' + khoCat(v, 8)))).concat([[nut('Đơn vị khác', n + ':dt')]]); }
     if (con.length > 1) tin += '\n<i>Còn ' + con.length + ' chỗ cần chọn.</i>';
-    kb.push([nut('Hủy hóa đơn', 'h')]);
+    kb.push([nut('🔄 Đọc lại ảnh', 'dl'), nut('Hủy hóa đơn', 'h')]);
   } else { tin += '<b>Đúng không?</b>'; kb = [[nut('✅ Đúng, nhập kho', 'ok')], [nut('✏️ Sửa', 'sua'), nut('Hủy', 'h')]]; }
   return { tin: tin, kb: { inline_keyboard: kb } };
 }
@@ -1206,6 +1225,7 @@ function khoNutBam(q) {
     xong('✅ <b>Đã nhập kho – ' + h.ma + '</b>\nNgười mua: ' + htmlEsc(h.nguoi) + '\n\n' + r.ton.map(x => '• ' + htmlEsc(x.ten) + ': tồn <b>' + khoChu(x.ton) + '</b> ' + htmlEsc(x.dvt)).join('\n') + (r.choDoiChieu ? '\n\n<i>Chờ người giữ kho đối chiếu hàng thực nhận.</i>' : ''));
     return;
   }
+  if (a === 'dl') { bao('Đang đọc lại, chờ vài giây'); khoDocLai(h); khoVeLai(h); return; }
   if (a === 'sua') { bao(); khoVeLai(h, true); return; }
   if (a === 'v') { bao(); khoVeLai(h); return; }
   if (a === 's') { const i = h.items[Number(p[3])]; if (i) { if (i.ma && i.goi.indexOf(i.ma) < 0) i.goi = [i.ma].concat(i.goi).slice(0, 3); if (i.sl && i.slOpt.indexOf(i.sl) < 0) i.slOpt = [i.sl].concat(i.slOpt).slice(0, 4); if (i.dvt && i.dvOpt.indexOf(i.dvt) < 0) i.dvOpt = [i.dvt].concat(i.dvOpt).slice(0, 4); i.ma = ''; i.moi = false; i.bo = false; i.sl = null; i.dvOk = false; } khoLuuHd(h); bao(); khoVeLai(h); return; }
