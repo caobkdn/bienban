@@ -326,6 +326,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 </style>
 <div class="wrap">
 <div class="shh"><h2 id="kh-t">Kho vật tư</h2><div class="vhb"><button class="btn" id="kh-r" type="button">Làm mới</button><button class="btn" id="kh-x" type="button">Đóng</button></div></div>
+<div class="box" id="kh-dn" hidden><b>Đăng nhập Google để dùng kho</b><p class="note" id="kh-dnt">Dùng Gmail có trong trang Nhân viên.</p><div id="kh-gb" style="margin-top:12px"></div></div>
 <div class="ktab" id="kh-tab" role="tablist"></div>
 <p class="note" id="kh-st" role="status"></p>
 <div id="kh-b"></div>
@@ -1058,7 +1059,7 @@ async function hello(){
 }
 function gisInit(){
   if(!window.google||!window.google.accounts){setTimeout(gisInit,300);return}
-  window.google.accounts.id.initialize({client_id:CFG.CLIENT_ID,callback:r=>{gotToken(r.credential);hello()},auto_select:true,cancel_on_tap_outside:false});
+  window.google.accounts.id.initialize({client_id:CFG.CLIENT_ID,callback:r=>{gotToken(r.credential);hello().then(kSauDn)},auto_select:true,cancel_on_tap_outside:false});
   window.google.accounts.id.renderButton($('#gbtn'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'vi'});
   if(tkOK())hello();else window.google.accounts.id.prompt();
 }
@@ -1197,15 +1198,23 @@ async function openKho(x){
   $('#kho').hidden=false;document.body.style.overflow='hidden';try{history.replaceState(null,'','#kho')}catch(e){}
   if(x.phieu){KPH=x.phieu;KT='xuat';KOK=''}if(x.noi)KNOI=x.noi;if(x.tab)KT=x.tab;
   if(!CLOUD){kSt('Kho nằm trên sổ đăng ký Google. Hãy mở trang tại caobkdn.github.io/bienban và đăng nhập Google.');return}
-  await loadKho();if(x.ma)kQuet(x.ma);
+  KMA=x.ma||'';if(!ME&&!CFG.goi&&!tkOK()){kDn();return}
+  await loadKho();if(KMA&&KHO&&!KHO.chuaBat){const m=KMA;KMA='';kQuet(m)}
 }
+/* chưa đăng nhập thì hiện nút Google ngay trong màn hình Kho */
+let KMA='';
+function kDn(tb){const g=window.google&&window.google.accounts;$('#kh-dn').hidden=false;kSt('');$('#kh-dnt').textContent=tb||'Dùng Gmail có trong trang Nhân viên.';
+  if(!g){setTimeout(()=>{if(!$('#kh-dn').hidden)kDn(tb)},400);return}
+  if(!$('#kh-gb').firstChild)g.id.renderButton($('#kh-gb'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'vi'})}
+async function kSauDn(){if($('#kho').hidden||$('#kh-dn').hidden)return;if(!ME){kDn($('#acc-t').textContent);return}
+  $('#kh-dn').hidden=true;await loadKho();if(KMA&&KHO&&!KHO.chuaBat){const m=KMA;KMA='';kQuet(m)}}
 function closeKho(){$('#kho').hidden=true;KTEM=null;document.body.style.overflow='';document.body.classList.remove('intem');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 async function kApi(a,b){
   if(!ME){await needToken();await hello();if(!ME)throw new Error($('#acc-t').textContent)}
   const j=await api(a,b);if(!j.ok&&j.loi==='Yêu cầu không hợp lệ.')j.loi='Máy chủ chưa có phần Kho. Trưởng Ban quản lý cần cập nhật Apps Script.';return j}
 async function loadKho(im){
   if(!im)kSt('Đang tải kho…');
-  try{await kGuiCho();const j=await kApi('khoDs');if(!j.ok)throw new Error(j.loi);KHO=j;KTAI=Date.now();if(!j.chuaBat){khoBadge(j.dem);const id=KGIO.id;KGIO=KGIO.filter(g=>kIt(g.ma));KGIO.id=id}kSt(KCHO.length?`${KCHO.length} lần ghi đang chờ gửi vì mất mạng, sẽ tự gửi khi có mạng.`:'');kVe()}
+  try{await kGuiCho();const j=await kApi('khoDs');if(!j.ok)throw new Error(j.loi);KHO=j;KTAI=Date.now();$('#kh-dn').hidden=true;if(!j.chuaBat){khoBadge(j.dem);const id=KGIO.id;KGIO=KGIO.filter(g=>kIt(g.ma));KGIO.id=id}kSt(KCHO.length?`${KCHO.length} lần ghi đang chờ gửi vì mất mạng, sẽ tự gửi khi có mạng.`:'');kVe()}
   catch(e){kSt('Chưa tải được kho: '+(e&&e.message||e))}
 }
 /* tự tải lại mỗi phút và khi quay lại ứng dụng; không chen ngang khi đang nhập dở */
@@ -1360,7 +1369,7 @@ async function kMoQuet(){await kLib('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dis
 function kHoiLai(html,nut,fn){const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div role="alertdialog"><p>${html}</p><div class="go"><button class="btn" type="button">Quay lại</button><button class="btn y" type="button">${nut}</button></div></div>`;const [a,b]=d.querySelectorAll('button');a.onclick=()=>d.remove();b.onclick=()=>{d.remove();fn()};document.body.append(d);a.focus()}
 async function kChay(fn){if(KBAN)return;KBAN=true;kNut();kSt('Đang xử lý…');try{await fn();if($('#kh-st').textContent==='Đang xử lý…')kSt('')}catch(e){const m='Chưa làm được: '+(e&&e.message||e);kSt(m);toast(m)}finally{KBAN=false;kNut()}}
 const kPt=(a,b,tb)=>kChay(async()=>{const j=await kApi(a,b);if(!j.ok)throw new Error(j.loi);await loadKho(true);toast(typeof tb==='function'?tb(j):tb)});
-$('#b-kho').onclick=e=>{e.stopPropagation();openKho()};$('#kh-x').onclick=closeKho;$('#kh-r').onclick=()=>loadKho();
+$('#b-kho').onclick=e=>{e.stopPropagation();openKho()};$('#kh-x').onclick=closeKho;$('#kh-r').onclick=()=>{if(!ME&&!CFG.goi&&!tkOK())kDn();else loadKho()};
 $('#kh-tab').onclick=e=>{const b=e.target.closest('button');if(!b)return;KT=b.dataset.t;KQF='';KOK='';KTEM=null;kVe();$('#kho').scrollTop=0};
 $('#kh-go').onclick=()=>kChay(()=>KT==='xuat'?kGhiXuat():kNhap());
 for(const id of ['#f-hd','#f-hd2'])$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)kChay(()=>kDocAnh(f))});
