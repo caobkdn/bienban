@@ -4,5 +4,5 @@
 // bằng email có tên trong trang "Nhân viên" của sổ đăng ký.
 window.SUG_CONFIG = {
   API: '',        // Địa chỉ ứng dụng web Apps Script, dạng https://script.google.com/macros/s/.../exec
-  CLIENT_ID: ''   // Mã đăng nhập Google, dạng ....apps.googleusercontent.com
+  CLIENT_ID: '289092126099-quifbs8l1v2g1q3dmcd0nbi6g0e2o9if.apps.googleusercontent.com'   // Mã đăng nhập Google
 };

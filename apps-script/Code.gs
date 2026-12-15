@@ -8,6 +8,11 @@
  * (Thực thi với tư cách: Tôi; Ai có quyền truy cập: Bất kỳ ai).
  */
 
+// Mã bảng tính sổ đăng ký (phần giữa /d/ và /edit trong địa chỉ Sheet).
+// Để trống nếu mã Apps Script được mở từ menu Tiện ích mở rộng của chính Sheet đó.
+const SHEET_ID = '';
+function ss() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
+
 const TAB_PHIEU = 'Phiếu';
 const TAB_NV = 'Nhân viên';
 const TAB_CH = 'Cấu hình';
@@ -35,10 +40,10 @@ const LOAI = {
 
 /* ---------- Cài đặt lần đầu ---------- */
 function setup() {
-  const ss = SpreadsheetApp.getActive();
+  const book = ss();
   const me = Session.getEffectiveUser().getEmail();
 
-  let sh = ss.getSheetByName(TAB_PHIEU) || ss.insertSheet(TAB_PHIEU, 0);
+  let sh = book.getSheetByName(TAB_PHIEU) || book.insertSheet(TAB_PHIEU, 0);
   if (sh.getLastRow() === 0) {
     sh.appendRow(COT);
     sh.setFrozenRows(1);
@@ -50,7 +55,7 @@ function setup() {
   const rule = SpreadsheetApp.newDataValidation().requireValueInList(TRANG_THAI, true).build();
   sh.getRange(2, C.tt, 2000, 1).setDataValidation(rule);
 
-  let nv = ss.getSheetByName(TAB_NV) || ss.insertSheet(TAB_NV);
+  let nv = book.getSheetByName(TAB_NV) || book.insertSheet(TAB_NV);
   if (nv.getLastRow() === 0) {
     nv.appendRow(['Email', 'Họ tên', 'Chức vụ', 'Quyền', 'Hoạt động']);
     nv.appendRow([me, 'Trưởng Ban quản lý', 'Trưởng BQL', 'Quản lý', 'Có']);
@@ -61,13 +66,13 @@ function setup() {
     nv.setColumnWidth(1, 240); nv.setColumnWidth(2, 200);
   }
 
-  let dm = ss.getSheetByName(TAB_DM) || ss.insertSheet(TAB_DM);
+  let dm = book.getSheetByName(TAB_DM) || book.insertSheet(TAB_DM);
   if (dm.getLastRow() === 0) {
     dm.appendRow(['Tòa / công trình', 'Hạng mục', 'Nhà thầu']);
     dm.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#D9E2F3');
   }
 
-  let ch = ss.getSheetByName(TAB_CH) || ss.insertSheet(TAB_CH);
+  let ch = book.getSheetByName(TAB_CH) || book.insertSheet(TAB_CH);
   if (ch.getLastRow() === 0) {
     ch.appendRow(['Khóa', 'Giá trị', 'Giải thích']);
     ch.appendRow(['CLIENT_ID', '', 'Mã đăng nhập Google (OAuth Client ID) lấy ở Google Cloud']);
@@ -80,18 +85,18 @@ function setup() {
     const root = it.hasNext() ? it.next() : DriveApp.createFolder(TEN_THU_MUC_GOC);
     setCfg('THU_MUC_GOC_ID', root.getId());
   }
-  SpreadsheetApp.getActive().toast('Đã cài đặt xong sổ đăng ký và thư mục ' + TEN_THU_MUC_GOC);
+  try { ss().toast('Đã cài đặt xong sổ đăng ký và thư mục ' + TEN_THU_MUC_GOC); } catch (e) {}
 }
 
 function cfg(k) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_CH);
+  const sh = ss().getSheetByName(TAB_CH);
   if (!sh) return '';
   const v = sh.getDataRange().getValues();
   for (const r of v) if (r[0] === k) return String(r[1] || '').trim();
   return '';
 }
 function setCfg(k, val) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_CH);
+  const sh = ss().getSheetByName(TAB_CH);
   const v = sh.getDataRange().getValues();
   for (let i = 0; i < v.length; i++) if (v[i][0] === k) { sh.getRange(i + 1, 2).setValue(val); return; }
   sh.appendRow([k, val, '']);
@@ -137,7 +142,7 @@ function xacThuc(token) {
 }
 
 function timNhanVien(email) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_NV);
+  const sh = ss().getSheetByName(TAB_NV);
   const v = sh.getDataRange().getValues();
   for (let i = 1; i < v.length; i++) {
     if (String(v[i][0]).trim().toLowerCase() === email && String(v[i][4]).trim() !== 'Không') {
@@ -148,7 +153,7 @@ function timNhanVien(email) {
 }
 
 function danhMuc() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_DM);
+  const sh = ss().getSheetByName(TAB_DM);
   if (!sh || sh.getLastRow() < 2) return { toa: [], hangmuc: [], nhathau: [] };
   const v = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
   const col = i => [...new Set(v.map(r => String(r[i] || '').trim()).filter(Boolean))];
@@ -162,7 +167,7 @@ function capSo(req, u) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const sh = SpreadsheetApp.getActive().getSheetByName(TAB_PHIEU);
+    const sh = ss().getSheetByName(TAB_PHIEU);
     const nam = String(req.ngay || '').slice(0, 4) || String(new Date().getFullYear());
     const duoi = '/' + L[2] + '/' + nam;
     let max = 0;
@@ -188,7 +193,7 @@ function luuPhieu(req, u) {
   const L = LOAI[req.loai];
   if (!L) return { ok: false, loi: 'Loại phiếu không hợp lệ.' };
   if (!req.pdf) return { ok: false, loi: 'Không có tệp PDF.' };
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_PHIEU);
+  const sh = ss().getSheetByName(TAB_PHIEU);
   const row = timDong(sh, req.id);
   if (!row) return { ok: false, loi: 'Không tìm thấy số phiếu đã cấp, hãy gửi lại.' };
   const v = sh.getRange(row, 1, 1, COT.length).getValues()[0];
@@ -228,7 +233,7 @@ function thuMucCon(cha, ten) {
  * Tệp gốc vẫn nằm nguyên chỗ cũ, nên xem được theo cả loại phiếu lẫn theo công việc.
  */
 function gomTheoMaHoSo() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TAB_PHIEU);
+  const sh = ss().getSheetByName(TAB_PHIEU);
   if (sh.getLastRow() < 2) return;
   const root = DriveApp.getFolderById(cfg('THU_MUC_GOC_ID'));
   const fHS = thuMucCon(root, 'THEO HỒ SƠ CÔNG VIỆC');
@@ -244,5 +249,5 @@ function gomTheoMaHoSo() {
     const daCo = f.getFilesByName(file.getName()).hasNext();
     if (!daCo) { f.createShortcut(file.getId()); n++; }
   }
-  SpreadsheetApp.getActive().toast('Đã gom ' + n + ' phiếu theo mã hồ sơ.');
+  try { ss().toast('Đã gom ' + n + ' phiếu theo mã hồ sơ.'); } catch (e) {}
 }
