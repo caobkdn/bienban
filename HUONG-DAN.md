@@ -120,3 +120,25 @@ Trang **Nhân viên**, cột Quyền: bạn giữ kho chọn **Giữ kho**. Quy�
 | Đối chiếu hàng thực nhận, kiểm kê | Người giữ kho |
 
 Không sửa tay trang **Nhật ký kho**. Nếu đã lỡ sửa, chạy hàm **tinhLaiTonKho** để tính lại cột tồn.
+
+### E6. Gõ lệnh trên Telegram, không cần ảnh
+
+Người dùng phải bấm **Nối Telegram** một lần trước đó. Mỗi dòng một món, theo dạng *tên, số lượng, đơn vị*.
+
+```
+/nhap Diệu Hương
+Đèn rọi chuột, 2, cây
+Dây rút 40F, 4, bì
+```
+
+```
+/xuat W3 hành lang tầng 8
+Đèn búp 30W, 2
+Dây rút 40F, 1
+```
+
+- Dòng đầu của `/nhap` là tên cửa hàng (không bắt buộc), của `/xuat` là nơi dùng.
+- Ghi kèm số phiếu, ví dụ `001/NK/2026`, thì lượt xuất tự gắn với phiếu đó.
+- Bot hỏi lại chỗ chưa rõ. Kho chỉ thay đổi khi bấm **Đúng**.
+- Dụng cụ (thang, máy khoan…) ghi mượn và trả trong ứng dụng, không dùng `/xuat`.
+- Phiếu nhập tay được ghi "Nhập tay, không có hóa đơn" trong nhật ký để người giữ kho đối chiếu.
