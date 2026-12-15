@@ -58,7 +58,7 @@ function setup() {
   let nv = book.getSheetByName(TAB_NV) || book.insertSheet(TAB_NV);
   if (nv.getLastRow() === 0) {
     nv.appendRow(['Email', 'Họ tên', 'Chức vụ', 'Quyền', 'Hoạt động']);
-    nv.appendRow([me, 'Trưởng Ban quản lý', 'Trưởng BQL', 'Quản lý', 'Có']);
+    nv.appendRow([me, 'Trưởng Ban quản lý tòa nhà', 'Trưởng Ban quản lý tòa nhà', 'Quản lý', 'Có']);
     nv.setFrozenRows(1);
     nv.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#D9E2F3');
     nv.getRange(2, 4, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Nhân viên', 'Quản lý'], true).build());

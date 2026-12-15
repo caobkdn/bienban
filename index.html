@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Công cụ chụp ảnh hiện trường có đóng dấu ngày giờ, vị trí và thiết bị, rồi xuất ra tệp PDF theo quy trình bảo trì: biên bản kiểm tra, phiếu xác định khối lượng, báo cáo đề xuất, kế hoạch dự toán, nhật ký, nghiệm thu, phiếu bảo hành, danh mục hồ sơ; chèn chữ ký mẫu đã lưu. Người dùng chụp hoặc chọn ảnh, ghi hiện trạng, đánh giá đạt hay không đạt, nhập khối lượng rồi tải PDF. Trang in có logo công ty và logo dự án, quốc hiệu, tiêu đề xanh, bảng kẻ ô. Nền xanh đậm, nút vàng, dùng trên điện thoại và máy tính, giống ứng dụng máy ảnh đóng dấu thời gian dành cho kỹ thuật tòa nhà.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0b1433;--card:#121c44;--line:#2a377a;--ink:#eef1ff;--mute:#a7b1dc;--y:#f7e463;--b:#3b4fd8;--t:#4fc1c6;--r:#e8452c}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -55,10 +55,12 @@ label>input,label>textarea{margin-top:4px}
 <style>.box summary{font-weight:700;cursor:pointer;min-height:30px}.box summary span{font-weight:400;color:var(--mute);font-size:14px}
 .lgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
 .lgs>div{background:#fff;border-radius:12px;padding:8px;color:#333;font-size:12px;display:grid;gap:6px;justify-items:center;text-align:center}
-.lgs img{height:46px;max-width:100%;object-fit:contain}.lgs .btn{min-height:36px;font-size:13px;padding:0 10px;color:#0b1433;border-color:#ccd}</style>
+.lgs img{height:46px;max-width:100%;object-fit:contain}
+.sigrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.sigrow span{flex:1 1 160px}.sigrow .btn{min-height:40px;font-size:14px}
+.sigbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.lgs .btn{min-height:36px;font-size:13px;padding:0 10px;color:#0b1433;border-color:#ccd}</style>
 <details class="box" id="info"><summary>Thông tin chung <span id="infoSum"></span></summary>
 <div class="g2">
-<label>Đơn vị lập<input data-s="donvi" placeholder="Tên công ty / ban quản lý"></label>
+<label>Đơn vị lập<input data-s="donvi" placeholder="Tên công ty / ban quản lý tòa nhà"></label>
 <label>Công trình / dự án<input data-s="congtrinh" placeholder="Ví dụ: Tòa W2 – Dự án Ecogarden"></label>
 <label>Hạng mục / đối tượng<input data-s="hangmuc" placeholder="Ví dụ: Hệ thống bơm cấp nước"></label>
 <label>Địa chỉ<input data-s="diachi" placeholder="Phường, thành phố"></label>
@@ -68,6 +70,7 @@ label>input,label>textarea{margin-top:4px}
 <div><span>Logo công ty</span><img id="lg1" alt="Logo công ty"><div><button class="btn" type="button" data-lg="1">Đổi</button><button class="btn" type="button" data-lr="1">Mặc định</button></div></div>
 <div><span>Logo dự án (trang 2 trở đi)</span><img id="lg2" alt="Logo dự án"><div><button class="btn" type="button" data-lg="2">Đổi</button><button class="btn" type="button" data-lr="2">Mặc định</button></div></div>
 </div>
+<div class="sigrow"><span>Chữ ký mẫu: <b id="sig-n">0</b> đã lưu</span><button class="btn" id="b-sgd2" type="button">Ký trực tiếp</button><button class="btn" id="b-sgu2" type="button">Tải ảnh chữ ký</button></div>
 <input type="file" id="f-lg" accept="image/*" hidden>
 </details>
 </section>
@@ -211,12 +214,11 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 <label id="w-kl"><span id="lb-kl">Kết luận</span><textarea id="ex-kl" rows="3"></textarea></label>
 <label id="w-kn"><span id="lb-kn">Kiến nghị</span><textarea id="ex-kn" rows="4"></textarea></label>
 <div id="w-ky"><div class="lbt">Người ký và chữ ký</div><div id="sigsel"></div><textarea id="ex-ky" hidden></textarea></div>
-<div id="w-sig">
-<details class="sigm"><summary>Chữ ký mẫu đã lưu</summary><div id="siglist"></div>
+<div id="w-sig" class="sigbox"><div class="lbt">Chữ ký mẫu đã lưu</div><div id="siglist"></div>
 <div class="go"><button class="btn" id="b-sgd" type="button">Ký trực tiếp</button><button class="btn" id="b-sgu" type="button">Tải ảnh chữ ký</button></div>
 <input type="file" id="f-sg" accept="image/*" hidden>
 <p class="note">Ảnh chữ ký ký trên giấy trắng sẽ được tách nền tự động. Chữ ký chỉ lưu trong trình duyệt trên máy này, không gửi đi đâu. Chỉ lưu chữ ký của chính anh hoặc của người đã đồng ý cho dùng.</p>
-</details></div>
+</div>
 <label class="ck" id="w-pl"><input type="checkbox" id="ex-pl" checked> Kèm phụ lục ảnh hiện trường</label>
 <button class="btn" id="b-sg" type="button">Gợi ý lại kết luận theo ảnh</button>
 </div>
@@ -238,14 +240,14 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 <div class="go3"><button class="btn" id="pad-clr" type="button">Xóa nét</button><button class="btn" id="pad-no" type="button">Hủy</button><button class="btn y" id="pad-ok" type="button">Lưu chữ ký</button></div>
 </div></div>
 <datalist id="dl-v"></datalist>
-<datalist id="dl-cv"><option value="Trưởng Ban quản lý"><option value="Phó Ban quản lý"><option value="Kỹ thuật trưởng"><option value="Kỹ thuật viên"><option value="Giám sát kỹ thuật"><option value="Đại diện nhà thầu"><option value="Cán bộ Ban QLDA"></datalist>
+<datalist id="dl-cv"><option value="Trưởng Ban quản lý tòa nhà"><option value="Phó Ban quản lý tòa nhà"><option value="Kỹ thuật trưởng"><option value="Kỹ thuật viên"><option value="Giám sát kỹ thuật"><option value="Đại diện nhà thầu"><option value="Cán bộ Ban QLDA"></datalist>
 <datalist id="dl-dvi"><option value="Ban Quản lý tòa nhà"><option value="Ban QLDA – Cotana Capital"><option value="Công ty CP Dịch vụ Đô thị Green Garden (SUG)"><option value="Nhà thầu thi công"><option value="Nhà thầu bảo hành"></datalist>
-<datalist id="dl-cd"><option value="Người kiểm tra"><option value="Người lập"><option value="Người báo cáo"><option value="Trưởng Ban quản lý"><option value="Đại diện Ban quản lý"><option value="Giám sát kỹ thuật"><option value="Đơn vị thực hiện"><option value="Đại diện nhà thầu"><option value="Đại diện CĐT (BQLDA)"><option value="ĐD. Green Garden (Kỹ thuật SUG)"><option value="Thủ trưởng đơn vị"><option value="Những người kiểm tra"></datalist>
+<datalist id="dl-cd"><option value="Người kiểm tra"><option value="Người lập"><option value="Người báo cáo"><option value="Trưởng Ban quản lý tòa nhà"><option value="Đại diện Ban quản lý tòa nhà"><option value="Giám sát kỹ thuật"><option value="Đơn vị thực hiện"><option value="Đại diện nhà thầu"><option value="Đại diện CĐT (BQLDA)"><option value="ĐD. Green Garden (Kỹ thuật SUG)"><option value="Thủ trưởng đơn vị"><option value="Những người kiểm tra"></datalist>
 <datalist id="dl-nm"></datalist><datalist id="dl-ct"></datalist><datalist id="dl-hm"></datalist><datalist id="dl-nt"></datalist><datalist id="dl-t"></datalist>
 <datalist id="dl-u"><option value="m"><option value="m²"><option value="m³"><option value="md"><option value="cái"><option value="bộ"><option value="điểm"><option value="kg"><option value="lít"><option value="công"></datalist>
 
 <style>
-.pg{width:794px;height:1123px;background:#fff;color:#000;font:16px/1.5 Calibri,Carlito,"Noto Sans",Arial,sans-serif;padding:64px 68px 56px 76px;position:relative;overflow:hidden;text-align:left}
+.pg{width:794px;height:1123px;background:#fff;color:#000;font:17px/1.5 "Times New Roman",Tinos,Times,serif;padding:64px 68px 56px 76px;position:relative;overflow:hidden;text-align:left}
 .pg.n2{padding-top:118px}
 .pg .rh{position:absolute;top:34px;left:76px;right:68px;display:flex;justify-content:space-between;align-items:center;height:56px}
 .pg .rh img{display:block}
@@ -324,7 +326,7 @@ const persist=p=>{clearTimeout(pt[p.id]);pt[p.id]=setTimeout(()=>dbPut(p),400)};
 const sortP=()=>photos.sort((a,b)=>a.t-b.t);
 
 /* phông chữ */
-const fontsP=Promise.all(['800 40px "Be Vietnam Pro"','600 20px "Be Vietnam Pro"','400 20px "Be Vietnam Pro"','15px Tinos','bold 15px Tinos','italic 15px Tinos'].map(f=>document.fonts.load(f))).catch(()=>{});
+const fontsP=Promise.all(['800 40px "Be Vietnam Pro"','600 20px "Be Vietnam Pro"','400 20px "Be Vietnam Pro"','17px Tinos','bold 17px Tinos','italic 17px Tinos'].map(f=>document.fonts.load(f))).catch(()=>{});
 
 /* đóng dấu ảnh */
 function getImg(p){if(!imgCache.has(p.id))imgCache.set(p.id,new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=p.src}));return imgCache.get(p.id)}
@@ -551,26 +553,26 @@ const KGCDT='Ban Quản lý dự án (Ban QLDA)';
 const KGBH='Công ty CP Đầu tư và Phát triển BĐS Cotana Capital;\nBan Quản lý dự án Ecogarden.';
 const TY={
   kiemtra:{n:'Biên bản kiểm tra',tt:'BIÊN BẢN KIỂM TRA HIỆN TRẠNG',code:'BB-KT',f:'Bien ban kiem tra',d:'Hiện trạng từng vị trí, đạt hay không đạt, kiến nghị khắc phục.',
-    ky:'Người kiểm tra | {NL}\nĐại diện Ban quản lý | ',fx:'so tp kl kn ky pl',lb:{tp:'Thành phần tham gia',kl:'Kết luận',kn:'Kiến nghị'}},
+    ky:'Người kiểm tra | {NL}\nĐại diện Ban quản lý tòa nhà | ',fx:'so tp kl kn ky pl',lb:{tp:'Thành phần tham gia',kl:'Kết luận',kn:'Kiến nghị'}},
   khoiluong:{n:'Phiếu kiểm tra và xác định khối lượng bảo trì',tt:'PHIẾU KIỂM TRA VÀ XÁC ĐỊNH KHỐI LƯỢNG BẢO TRÌ',code:'PKT-KL',f:'Phieu kiem tra xac dinh khoi luong bao tri',d:'Đúng mẫu phụ lục của quy trình: nội dung, đơn vị, khối lượng, yêu cầu kỹ thuật.',
     ky:'Những người kiểm tra | {NL}\nThủ trưởng đơn vị | ',fx:'so tp kn ky pl',lb:{tp:'Thành phần tham gia kiểm tra',kn:'Ghi chú'}},
   tomtat:{n:'Báo cáo đề xuất Chủ đầu tư',tt:'BÁO CÁO',code:'BC',f:'Bao cao de xuat',d:'Theo mẫu báo cáo gửi CĐT: số liệu, vấn đề, kiến nghị, ảnh đính kèm.',
     ky:'Người báo cáo | {NL}',kg:KGCDT,fx:'vv kg tp kl kn ky',lb:{tp:'Người tham gia',kl:'Đánh giá',kn:'Kiến nghị'}},
   kehoach:{n:'Kế hoạch, dự toán bảo trì',tt:'KẾ HOẠCH VÀ DỰ TRÙ KINH PHÍ BẢO TRÌ',code:'KH-BT',f:'Ke hoach du toan bao tri',d:'Khối lượng × đơn giá, tổng tiền bằng chữ, tiến độ, đơn vị thực hiện, trình CĐT duyệt.',
-    ky:'Người lập | {NL}\nTrưởng Ban quản lý | \nChủ đầu tư phê duyệt | ',kg:KGCDT,
+    ky:'Người lập | {NL}\nTrưởng Ban quản lý tòa nhà | \nChủ đầu tư phê duyệt | ',kg:KGCDT,
     cc:'- Phiếu kiểm tra và xác định khối lượng bảo trì số: ..........\n- Đơn giá, định mức hiện hành và báo giá vật tư tại thời điểm lập;\n- Quy trình quản lý, sử dụng và bảo trì được Chủ đầu tư phê duyệt.',
     kn:'- Lắp đặt rào chắn, biển cảnh báo tại khu vực thi công;\n- Bố trí người giám sát an toàn trong suốt thời gian thực hiện;\n- Thu gom phế thải, dọn dẹp vệ sinh, hoàn trả mặt bằng sau khi hoàn thành.',
     fx:'so kg cc dv td kn ky',lb:{cc:'Căn cứ lập',kn:'Biện pháp an toàn, vệ sinh môi trường',td:'Tiến độ thực hiện',dv:'Đơn vị thực hiện'}},
   nhatky:{n:'Nhật ký bảo trì',tt:'NHẬT KÝ BẢO TRÌ',code:'NK',f:'Nhat ky bao tri',d:'Diễn biến theo ngày giờ: làm gì, ở đâu, ai làm.',
     ky:'Người ghi nhật ký | {NL}\nNgười phụ trách | ',fx:'so tp dv kl ky pl',lb:{tp:'Người tham gia',kl:'Ghi chú',dv:'Đơn vị thực hiện'}},
   nghiemthu:{n:'Biên bản nghiệm thu',tt:'BIÊN BẢN NGHIỆM THU CÔNG VIỆC BẢO TRÌ',code:'BB-NT',f:'Bien ban nghiem thu',d:'Nghiệm thu khối lượng, chất lượng; kết luận chấp nhận hay không; hoàn trả mặt bằng.',
-    ky:'Đơn vị thực hiện | \nGiám sát kỹ thuật | \nĐại diện Ban quản lý | {NL}',fx:'so tp dv cc kq kl kn ky pl',lb:{tp:'Thành phần nghiệm thu',cc:'Căn cứ nghiệm thu',kl:'Kết luận',kn:'Yêu cầu sửa chữa, hoàn thiện',dv:'Đơn vị thực hiện'}},
+    ky:'Đơn vị thực hiện | \nGiám sát kỹ thuật | \nĐại diện Ban quản lý tòa nhà | {NL}',fx:'so tp dv cc kq kl kn ky pl',lb:{tp:'Thành phần nghiệm thu',cc:'Căn cứ nghiệm thu',kl:'Kết luận',kn:'Yêu cầu sửa chữa, hoàn thiện',dv:'Đơn vị thực hiện'}},
   yeucaubh:{n:'Phiếu yêu cầu sửa chữa bảo hành',tt:'PHIẾU YÊU CẦU SỬA CHỮA BẢO TRÌ/BẢO HÀNH',code:'YCBH',f:'Phieu yeu cau sua chua bao hanh',d:'Theo mẫu SUG gửi CĐT và nhà thầu: lỗi kèm ảnh từng dòng, ô phê duyệt của Ban QLDA.',
     ky:'Đại diện CĐT (BQLDA) | \nĐD. Green Garden (Kỹ thuật SUG) | {NL}',kg:KGBH,fx:'so kg dv td ky',lb:{dv:'Nhà thầu bảo hành',td:'Thời hạn đề nghị xử lý'}},
   kiemtrabh:{n:'Phiếu kiểm tra sau bảo hành',tt:'PHIẾU KIỂM TRA XỬ LÝ SAU BẢO HÀNH',code:'KTBH',f:'Phieu kiem tra sau bao hanh',d:'Đối chiếu ảnh trước và sau xử lý từng lỗi, ghi kết quả đạt hay chưa.',
     ky:'Đại diện nhà thầu | \nĐD. Green Garden (Kỹ thuật SUG) | {NL}\nĐại diện CĐT (BQLDA) | ',fx:'so ref dv kl ky',lb:{ref:'Theo phiếu yêu cầu số',dv:'Nhà thầu bảo hành',kl:'Kết luận'}},
   mucluc:{n:'Danh mục hồ sơ bảo trì',tt:'DANH MỤC HỒ SƠ BẢO TRÌ',code:'DMHS',f:'Danh muc ho so bao tri',d:'Bìa lưu hồ sơ theo 5 bước của quy trình, đánh dấu tài liệu đã có.',
-    ky:'Người lập hồ sơ | {NL}\nTrưởng Ban quản lý | ',fx:'so dv ky',lb:{dv:'Đơn vị thực hiện'}}
+    ky:'Người lập hồ sơ | {NL}\nTrưởng Ban quản lý tòa nhà | ',fx:'so dv ky',lb:{dv:'Đơn vị thực hiện'}}
 };
 const STEPS=[['Bước 1 · Kiểm tra, đề xuất',['kiemtra','khoiluong','tomtat']],['Bước 2 · Kế hoạch, dự toán',['kehoach']],['Bước 3 · Thực hiện',['nhatky']],['Bước 4 · Nghiệm thu',['nghiemthu']],['Bảo hành',['yeucaubh','kiemtrabh']],['Bước 5 · Lưu hồ sơ',['mucluc']]];
 const nkText=k=>({ok:'Đồng ý nghiệm thu, đưa hạng mục vào sử dụng.',dk:'Đồng ý nghiệm thu có điều kiện. Đơn vị thực hiện hoàn thành các yêu cầu sửa chữa dưới đây trước ngày ..........',ko:'Không đồng ý nghiệm thu. Đơn vị thực hiện khắc phục các tồn tại và mời nghiệm thu lại.'}[k]);
@@ -637,7 +639,7 @@ const norm=s=>String(s||'').trim().toLocaleLowerCase('vi');
 function sigFor(o,i,name){const v=o.sg&&o.sg[i];if(v==='none')return null;const s=v?SIG.find(x=>x.id===v):(name?SIG.find(x=>norm(x.name)===norm(name)):null);return s||null}
 function renderSigSel(){
   const o=ET[cur];if(!o)return;o.sg=o.sg||{};const L=kyLines();
-  $('#sigsel').innerHTML=L.map(([a,b],i)=>{const s=sigFor(o,i,b);return `<div class="kyr" data-i="${i}"><input data-k="a" value="${esc(a)}" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}</select></div>`}).join('')
+  $('#sigsel').innerHTML=L.map(([a,b],i)=>{const s=sigFor(o,i,b);return `<div class="kyr" data-i="${i}"><input data-k="a" value="${esc(a)}" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}<option value="__draw">+ Ký trực tiếp cho người này</option><option value="__img">+ Tải ảnh chữ ký cho người này</option></select></div>`}).join('')
     +(L.length<4?'<button type="button" class="btn sm" id="ky-add">+ Thêm người ký</button>':'')
     +(SIG.length?'':'<p class="note">Chưa có chữ ký mẫu. Mở mục "Chữ ký mẫu đã lưu" bên dưới để tạo.</p>');
   $('#siglist').innerHTML=SIG.map(x=>`<div class="sgi"><img src="${x.src}" alt=""><span>${esc(x.name)}</span><button class="btn" type="button" data-del="${esc(x.id)}">Xóa</button></div>`).join('');
@@ -650,11 +652,13 @@ function kySync(){
 $('#sigsel').addEventListener('input',e=>{if(e.target.matches('input'))kySync()});
 $('#sigsel').addEventListener('change',e=>{
   const r=e.target.closest('.kyr');
+  if(r&&e.target.matches('select')&&e.target.value.startsWith('__')){const rows=[...$('#sigsel').querySelectorAll('.kyr')];padTarget=rows.indexOf(r);const nm=r.querySelector('[data-k=b]').value.trim();const mode=e.target.value;e.target.value='none';kySync();
+    if(mode==='__draw')openPad(null,nm);else{padName=nm;$('#f-sg').click()}return}
   if(r&&e.target.dataset.k==='b'){const sel=r.querySelector('select');if(sel.value==='none'){const m=SIG.find(x=>norm(x.name)===norm(e.target.value));if(m)sel.value=m.id}}
   kySync();
 });
 $('#sigsel').addEventListener('click',e=>{
-  if(e.target.id==='ky-add'){e.target.insertAdjacentHTML('beforebegin',`<div class="kyr"><input data-k="a" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" placeholder="Họ tên" list="dl-nm"><select data-k="s"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}">Chèn chữ ký: ${esc(x.name)}</option>`).join('')}</select></div>`);const rows=$('#sigsel').querySelectorAll('.kyr');rows[rows.length-1].querySelector('input').focus();if(rows.length>=4)e.target.remove();return}
+  if(e.target.id==='ky-add'){e.target.insertAdjacentHTML('beforebegin',`<div class="kyr"><input data-k="a" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" placeholder="Họ tên" list="dl-nm"><select data-k="s"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}">Chèn chữ ký: ${esc(x.name)}</option>`).join('')}<option value="__draw">+ Ký trực tiếp cho người này</option><option value="__img">+ Tải ảnh chữ ký cho người này</option></select></div>`);const rows=$('#sigsel').querySelectorAll('.kyr');rows[rows.length-1].querySelector('input').focus();if(rows.length>=4)e.target.remove();return}
   const d=e.target.closest('[data-del]');if(d&&d.closest('.kyr')){d.closest('.kyr').remove();kySync();renderSigSel()}
 });
 
@@ -672,7 +676,7 @@ $('#tp-ed').addEventListener('click',e=>{
   const d=e.target.closest('[data-del]');if(d){d.closest('.tpr').remove();tpSync();if(!$('#tp-ed').querySelector('.tpr'))renderTp()}
 });
 
-$('#siglist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=SIG.findIndex(x=>x.id===b.dataset.del);if(i<0)return;const old=SIG.splice(i,1)[0];saveSig();renderSigSel();autoPv();
+$('#siglist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=SIG.findIndex(x=>x.id===b.dataset.del);if(i<0)return;const old=SIG.splice(i,1)[0];saveSig();renderSigSel();sigCount();autoPv();
   toast('Đã xóa chữ ký.','Hoàn tác',()=>{SIG.splice(i,0,old);saveSig();renderSigSel();autoPv()})});
 
 /* khung ký */
@@ -680,7 +684,8 @@ const pad=$('#pad-c'),px=pad.getContext('2d');let ink='#1b2f9e',drawn=false,srcI
 function padClear(){px.clearRect(0,0,pad.width,pad.height);drawn=false;srcImg=null}
 function inkSeg(){$('#pad-col').innerHTML=[['#1b2f9e','Mực xanh'],['#111111','Mực đen']].map(([c,t])=>`<button type="button" data-c="${c}" aria-pressed="${c===ink}">${t}</button>`).join('')}
 $('#pad-col').onclick=e=>{const b=e.target.closest('button');if(!b)return;ink=b.dataset.c;inkSeg();if(srcImg)paintImg()};
-function openPad(img){padClear();inkSeg();$('#pad-n').value=S.nguoilap||'';$('#pad').hidden=false;if(img){srcImg=img;paintImg()}setTimeout(()=>$('#pad-n').focus(),50)}
+let padTarget=null,padName='';
+function openPad(img,name){padClear();inkSeg();$('#pad-n').value=name||S.nguoilap||'';$('#pad').hidden=false;if(img){srcImg=img;paintImg()}setTimeout(()=>$('#pad-n').focus(),50)}
 function paintImg(){/* tách nền giấy, giữ nét chữ */
   const im=srcImg,k=Math.min(pad.width/im.naturalWidth,pad.height/im.naturalHeight,1)*0.96;const w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
   const t=document.createElement('canvas');t.width=w;t.height=h;const tx=t.getContext('2d');tx.drawImage(im,0,0,w,h);
@@ -704,14 +709,17 @@ $('#pad-ok').onclick=()=>{
   const m=10;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(pad.width,x1+m);y1=Math.min(pad.height,y1+m);
   const w=x1-x0,h=y1-y0,k=Math.min(1,600/w,220/h);const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   c.getContext('2d').drawImage(pad,x0,y0,w,h,0,0,c.width,c.height);
-  SIG.push({id:'s'+Date.now().toString(36),name,src:c.toDataURL('image/png')});
+  const nid='s'+Date.now().toString(36);SIG.push({id:nid,name,src:c.toDataURL('image/png')});
   if(!saveSig()){SIG.pop();return}
-  $('#pad').hidden=true;renderSigSel();autoPv();toast('Đã lưu chữ ký: '+name);
+  if(padTarget!=null&&ET[cur]){ET[cur].sg=ET[cur].sg||{};ET[cur].sg[padTarget]=nid}padTarget=null;
+  $('#pad').hidden=true;renderSigSel();sigCount();autoPv();toast('Đã lưu chữ ký: '+name);
 };
-$('#b-sgd').onclick=()=>openPad(null);
-$('#b-sgu').onclick=()=>$('#f-sg').click();
+const sigCount=()=>{const el=$('#sig-n');if(el)el.textContent=SIG.length};sigCount();
+$('#b-sgd').onclick=$('#b-sgd2').onclick=()=>{padTarget=null;openPad(null)};
+$('#b-sgu').onclick=$('#b-sgu2').onclick=()=>{padTarget=null;padName='';$('#f-sg').click()};
+$('#pad-no').addEventListener('click',()=>{padTarget=null});
 $('#f-sg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const url=URL.createObjectURL(f);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});openPad(im)}catch(er){toast('Không đọc được ảnh chữ ký.')}});
+  try{const url=URL.createObjectURL(f);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});openPad(im,padName)}catch(er){toast('Không đọc được ảnh chữ ký.')}});
 
 /* dựng nội dung biên bản */
 const B=(x,o)=>Object.assign({x},o||{});
