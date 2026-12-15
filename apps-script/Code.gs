@@ -507,7 +507,8 @@ const HD_COT = ['Mã hóa đơn', 'Thời điểm', 'Người gửi', 'Email', '
 const H = { ma: 1, t: 2, nguoi: 3, email: 4, ban: 5, ngay: 6, dong: 7, tt: 8, anh: 9, dl: 10, hash: 11, nguon: 12 };
 const HD_CHO = 'Chờ xác nhận', HD_XONG = 'Đã nhập', HD_HUY = 'Đã hủy';
 const NV_TG = 6; // cột "Telegram ID" trong trang Nhân viên
-const GEMINI_MAC_DINH = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+// Loại nhanh trước (khoảng 1 giây), loại chậm hơn (khoảng 25 giây) để dự phòng
+const GEMINI_MAC_DINH = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 
 const khoSo = v => { if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v == null ? '' : v).trim().replace(/\s/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
 const khoTron = n => Math.round(n * 1000) / 1000;
@@ -816,10 +817,12 @@ function khoGoiGemini(b64, mime, ds) {
   const rieng = cfg('GEMINI_MODEL');
   const ms_ = (rieng ? [rieng] : []).concat(GEMINI_MAC_DINH).filter((v, i, a) => a.indexOf(v) === i);
   // Google đổi tên trường theo phiên bản, nên thử lần lượt các cách yêu cầu JSON
-  const cach = [{ responseFormat: { text: { mimeType: 'application/json', schema: KHO_LUOC_DO } } }, { responseMimeType: 'application/json' }, {}];
+  const cach = [{ responseMimeType: 'application/json' }, { responseFormat: { text: { mimeType: 'application/json', schema: KHO_LUOC_DO } } }, {}];
+  const bd = Date.now();
   let loi = '';
   for (const md of ms_) {
     for (const c of cach) {
+      if (Date.now() - bd > 40000) throw new Error('Gemini trả lời quá chậm, gửi lại ảnh sau ít phút hoặc nhập tay.');
       const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(md) + ':generateContent', {
         method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
         payload: JSON.stringify({ contents: [{ parts: [{ text: khoLoiNhac(ds) + '\nLƯỢC ĐỒ JSON:\n' + JSON.stringify(KHO_LUOC_DO) }, { inlineData: { mimeType: mime || 'image/jpeg', data: b64 } }] }], generationConfig: c }) });
