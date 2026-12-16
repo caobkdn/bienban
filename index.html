@@ -1526,6 +1526,7 @@ function veGui(){$('#xong').hidden=true;$('#gui-f').hidden=false;$('#bar-gui').h
   if(!ex.ngay.value)ex.ngay.value=ymd(Date.now());ex.noi.value=S.noilap;ex.tp.value=S.thanhphan;renderTp();loadType();veThieu();veDau();$('#pv').innerHTML='';st('');if(wide())preview(false)}
 function veXong(so,m,cungAnh){$('#xong-t').textContent='Đã gửi phiếu '+so;$('#xong-m').textContent=m;$('#xong-dl').hidden=!cungAnh;$('#xong').hidden=false;$('#gui-f').hidden=true;$('#bar-gui').hidden=true;$('#tieude').textContent='Đã gửi phiếu';$('#phude').textContent=so;document.body.dataset.v='xong';window.scrollTo(0,0)}
 $('#xong-tc').onclick=()=>di('home');$('#xong-dl').onclick=()=>di('lap');
+matchMedia('(min-width:1000px)').addEventListener('change',()=>{if(document.body.dataset.v!=='xong')veDau()});
 
 /* khởi động */
 fillDL();renderPick();
