@@ -230,7 +230,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b143
 <div id="w-tp"><div class="lbt" id="lb-tp">Thành phần tham gia</div><div id="tp-ed"></div><textarea id="ex-tp" hidden></textarea></div>
 <label id="w-cc"><span id="lb-cc">Căn cứ nghiệm thu</span><textarea id="ex-cc" rows="4"></textarea></label>
 <div id="w-kq"><div class="lbt">Kết quả nghiệm thu</div><div class="seg" id="ex-kq"></div></div>
-<label id="w-kl"><span id="lb-kl">Kết luận</span><textarea id="ex-kl" rows="3"></textarea></label>
+<label id="w-kl"><span id="lb-kl">Kết luận</span><textarea id="ex-kl" rows="3" placeholder="Đánh giá đủ các dòng để có gợi ý, hoặc tự ghi kết luận"></textarea></label>
 <label id="w-kn"><span id="lb-kn">Kiến nghị</span><textarea id="ex-kn" rows="4"></textarea></label>
 <div id="w-ky"><div class="lbt">Người ký và chữ ký</div><div id="sigsel"></div><textarea id="ex-ky" hidden></textarea></div>
 <div id="w-sig" class="sigbox"><div class="lbt">Chữ ký mẫu đã lưu</div><div id="siglist"></div>
@@ -563,6 +563,14 @@ function fieldH(p,f){
 }
 function ttHint(card,p){const el=card.querySelector('[data-tt]');if(!el)return;const dg=moneyv(p.dg),kl=numv(p.kl);el.textContent=dg?`${fmtM(dg)} đ${!isNaN(kl)?` × ${fmtN(kl)} ${p.dvt||''} = ${fmtM(dg*kl)} đ`:''}`:''}
 function missH(p){const m=missing(p);return m.length?`<div class="miss" data-miss>Còn thiếu: ${m.join(', ')}</div>`:'<div class="miss ok" data-miss>Đủ thông tin cho phiếu</div>'}
+function thieuPhieu(){
+  const K=p=>[p.noidung,p.vitri,p.thietbi,p.dvt].map(x=>String(x||'').trim()).join('|'),out=[];
+  photos.forEach((p,i)=>{let f=schema().filter(f=>f.req&&!(cur==='kiemtrabh'&&p.loai==='tr'&&f.key==='danhgia')&&isEmpty(p,f));
+    if(['khoiluong','kehoach'].includes(cur)&&String(p.noidung||'').trim()){const ban=photos.filter(q=>q!==p&&K(q)===K(p));f=f.filter(x=>!(['kl','dg'].includes(x.key)&&ban.some(q=>!isEmpty(q,x))))}
+    if(f.length)out.push({id:p.id,i:i+1,m:f.map(x=>x.lb)})});
+  return out}
+const thieuChu=L=>L.slice(0,3).map(x=>`Dòng ${x.i}: ${x.m.join(', ')}`).join('. ')+(L.length>3?`. Và ${L.length-3} dòng khác`:'')+'.';
+function toiDong(id){const c=list.querySelector(`.card[data-id="${id}"]`);if(c)c.scrollIntoView({block:'start'})}
 function updMiss(card,p){const el=card.querySelector('[data-miss]');if(el)el.outerHTML=missH(p);ttHint(card,p)}
 
 /* danh sách ảnh */
@@ -697,14 +705,14 @@ function suggest(k){
   const it=x=>'- '+vtP(x.p)+(x.p.noidung?': '+x.p.noidung:'');
   const itx=(x,d)=>it(x)+' → '+(x.p.yc||d)+'.';
   const sum=`${c.dat} đạt, ${c.kd} không đạt, ${c.td} cần theo dõi${c.cd?`, ${c.cd} chưa đánh giá`:''}`;
-  if(k==='kiemtra')return {kl:`Đã kiểm tra ${c.n} vị trí / thiết bị: ${sum}.\n`+(c.kd?'Các điểm không đạt cần được khắc phục trước khi tiếp tục vận hành.':'Hiện trạng nhìn chung đáp ứng yêu cầu vận hành.'),kn:[...bad.map(x=>itx(x,'khắc phục')),...wat.map(x=>itx(x,'tiếp tục theo dõi')),'- Thời hạn hoàn thành: ..........; người chịu trách nhiệm: ..........'].join('\n')};
-  if(k==='nghiemthu'){const kq=(c.kd||c.td||c.cd)?'dk':'ok';return {kq,kl:nkText(kq),kn:(bad.length||wat.length)?[...bad.map(it),...wat.map(it),'- Hoàn thành trước ngày: ..........'].join('\n'):''}}
+  if(k==='kiemtra')return {kl:c.cd?'':`Đã kiểm tra ${c.n} vị trí / thiết bị: ${sum}.\n`+(c.kd?'Các điểm không đạt cần được khắc phục trước khi tiếp tục vận hành.':'Hiện trạng nhìn chung đáp ứng yêu cầu vận hành.'),kn:[...bad.map(x=>itx(x,'khắc phục')),...wat.map(x=>itx(x,'tiếp tục theo dõi')),'- Thời hạn hoàn thành: ..........; người chịu trách nhiệm: ..........'].join('\n')};
+  if(k==='nghiemthu'){const kq=c.cd?'':(c.kd||c.td)?'dk':'ok';return {kq,kl:kq?nkText(kq):'',kn:(bad.length||wat.length)?[...bad.map(it),...wat.map(it),'- Hoàn thành trước ngày: ..........'].join('\n'):''}}
   if(k==='khoiluong')return {kl:'',kn:'Bảng khối lượng và yêu cầu kỹ thuật được những người tham gia kiểm tra ký xác nhận, Lãnh đạo đơn vị quản lý tòa nhà phê duyệt làm căn cứ lập kinh phí và kế hoạch bảo trì.'};
   if(k==='kiemtrabh'){const P=pairs();const ok=P.filter(x=>(x.b||x.a).danhgia==='dat').length,no=P.filter(x=>(x.b||x.a).danhgia==='kd').length;
-    return {kl:`Đã kiểm tra ${P.length} nội dung theo phiếu yêu cầu: ${ok} đã xử lý đạt, ${no} chưa đạt${P.length-ok-no?`, ${P.length-ok-no} chưa đánh giá`:''}.`+(no?'\nĐề nghị nhà thầu tiếp tục xử lý các nội dung chưa đạt và mời kiểm tra lại.':'\nCác nội dung bảo hành đã được xử lý, đưa vào vận hành bình thường.'),kn:''}}
+    return {kl:P.length-ok-no?'':`Đã kiểm tra ${P.length} nội dung theo phiếu yêu cầu: ${ok} đã xử lý đạt, ${no} chưa đạt${P.length-ok-no?`, ${P.length-ok-no} chưa đánh giá`:''}.`+(no?'\nĐề nghị nhà thầu tiếp tục xử lý các nội dung chưa đạt và mời kiểm tra lại.':'\nCác nội dung bảo hành đã được xử lý, đưa vào vận hành bình thường.'),kn:''}}
   if(['nhatky','kehoach','yeucaubh','mucluc'].includes(k))return {kl:'',kn:TY[k].kn||''};
-  return {kl:`Qua kiểm tra ${uniqV().length} vị trí với ${photos.filter(p=>p.src).length} ảnh hiện trường: ${sum}.`+(c.kd?'\nCác điểm không đạt ảnh hưởng đến vận hành, cần được xử lý sớm.':''),
-    kn:(bad.length||wat.length)?['Ban Quản lý tòa nhà kính đề nghị:',...bad.map(x=>itx(x,'bố trí khắc phục')),...wat.map(x=>itx(x,'tiếp tục theo dõi'))].join('\n'):'Ban Quản lý tòa nhà tiếp tục theo dõi trong quá trình vận hành.'};
+  return {kl:c.cd?'':`Qua kiểm tra ${uniqV().length} vị trí với ${photos.filter(p=>p.src).length} ảnh hiện trường: ${sum}.`+(c.kd?'\nCác điểm không đạt ảnh hưởng đến vận hành, cần được xử lý sớm.':''),
+    kn:(bad.length||wat.length)?['Ban Quản lý tòa nhà kính đề nghị:',...bad.map(x=>itx(x,'bố trí khắc phục')),...wat.map(x=>itx(x,'tiếp tục theo dõi'))].join('\n'):c.cd?'':'Ban Quản lý tòa nhà tiếp tục theo dõi trong quá trình vận hành.'};
 }
 
 /* màn hình xuất */
@@ -715,7 +723,7 @@ const st=m=>{$('#ex-st').textContent=m};
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function initET(k,force){const s=suggest(k),t=TY[k];
   const o=ET[k]||(ET[k]={so:'01/'+t.code,ky:t.ky.replace('{NL}',S.nguoilap||''),cc:t.cc||CC,kg:t.kg||'',td:'',ref:'',kq:'ok',vv:('Báo cáo kết quả kiểm tra hiện trạng '+lc(S.hangmuc)).trim(),dirty:false});
-  if(force||!o.dirty){o.kl=s.kl;o.kn=s.kn;if(s.kq)o.kq=s.kq;o.dirty=false}return o}
+  if(force)o.kqU=false;if(force||!o.dirty){o.kn=s.kn;if('kq' in s&&!o.kqU)o.kq=s.kq;o.kl=o.kqU?nkText(o.kq):s.kl;o.dirty=false}return o}
 function kqSeg(v){$('#ex-kq').innerHTML=Object.entries(KQ).map(([k,t])=>`<button type="button" class="${k==='ok'?'dat':k==='ko'?'kd':'td'}" data-v="${k}" aria-pressed="${k===v}">${t}</button>`).join('')}
 function renderTypes(){$('#types').innerHTML=modeSteps().map(([h,ks])=>`<div class="stp">${h}</div>`+ks.map(k=>`<button type="button" class="ty" data-k="${k}" aria-pressed="${k===cur}"><b>${TY[k].n}</b><span>${TY[k].d}</span></button>`).join('')).join('')}
 function loadType(){
@@ -730,7 +738,7 @@ function saveType(){const o=ET[cur];if(!o)return;o.so=ex.so.value;o.cc=ex.cc.val
 ex.kl.addEventListener('input',()=>{ET[cur].dirty=true});ex.kn.addEventListener('input',()=>{ET[cur].dirty=true});
 ex.noi.addEventListener('input',()=>{S.noilap=ex.noi.value;saveS()});ex.tp.addEventListener('input',()=>{S.thanhphan=ex.tp.value;saveS()});
 ex.dv.addEventListener('input',()=>{S.dv=ex.dv.value;saveS()});
-$('#ex-kq').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=ET[cur];o.kq=b.dataset.v;kqSeg(o.kq);if(!o.dirty){o.kl=nkText(o.kq);ex.kl.value=o.kl}autoPv()};
+$('#ex-kq').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=ET[cur];o.kq=b.dataset.v;o.kqU=true;kqSeg(o.kq);if(!o.dirty){o.kl=nkText(o.kq);ex.kl.value=o.kl}autoPv()};
 $('#types').onclick=e=>{const b=e.target.closest('.ty');if(!b)return;saveType();cur=b.dataset.k;try{localStorage.setItem('abb-ty',cur)}catch(x){}renderTypes();loadType();renderPick();renderList();$('#pv').innerHTML='';st('');if(wide())preview(false)};
 $('#b-sg').onclick=()=>{saveType();initET(cur,true);loadType();autoPv()};
 function openSheet(){if(!photos.length){toast('Chưa có ảnh nào. Hãy chụp hoặc chọn ảnh trước.');return}
@@ -1019,7 +1027,7 @@ async function buildPdf(){
 const libsOK=()=>{if(window.jspdf&&window.html2canvas)return true;st('Thư viện tạo PDF chưa tải xong, thử lại sau vài giây.');return false};
 $('#b-pdf').onclick=async()=>{
   if(!libsOK())return;busy(true);
-  try{const r=await buildPdf();await saveFile(r.name,r.blob,st)}catch(e){st('Lỗi khi tạo PDF: '+(e&&e.message||e))}
+  try{const r=await buildPdf();await saveFile(r.name,r.blob,st);const th=thieuPhieu();if(th.length)st($('#ex-st').textContent+' Lưu ý: bản này còn thiếu thông tin. '+thieuChu(th))}catch(e){st('Lỗi khi tạo PDF: '+(e&&e.message||e))}
   busy(false);
 };
 
@@ -1069,6 +1077,8 @@ let SENT=[];try{SENT=JSON.parse(localStorage.getItem('abb-sent')||'[]')}catch(e)
 function renderSent(){const el=$('#sent');if(!el)return;el.hidden=!CLOUD||!SENT.length;
   $('#sent-l').innerHTML=SENT.slice(0,15).map(x=>`<li><b>${esc(x.so)}</b> · ${esc(x.loai)} · ${fT(x.t)} ${fD(x.t)}${x.url&&ME&&ME.quyen==='Quản lý'&&/^https:\/\//.test(x.url)?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Mở PDF</a>`:''}</li>`).join('')}
 $('#b-send').onclick=async()=>{
+  const th=thieuPhieu();if(th.length){st('Chưa gửi. Còn thiếu thông tin bắt buộc. '+thieuChu(th));toast(`Còn ${th.length} dòng thiếu thông tin, chưa gửi được.`,'Bổ sung',()=>{closeSheet();toiDong(th[0].id)});return}
+  if(cur==='nghiemthu'&&!ET[cur].kq){st('Chưa gửi. Hãy chọn kết quả nghiệm thu.');return}
   if(!libsOK())return;busy(true);$('#b-send').disabled=true;
   try{
     if(!ME){st('Đang đăng nhập Google…');await needToken();await hello();if(!ME)throw new Error($('#acc-t').textContent)}
