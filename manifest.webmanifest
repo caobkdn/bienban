@@ -1,0 +1,21 @@
+{
+ "name": "Kỹ thuật SUG",
+ "short_name": "Kỹ thuật SUG",
+ "start_url": "./",
+ "display": "browser",
+ "background_color": "#ffffff",
+ "theme_color": "#ffffff",
+ "lang": "vi",
+ "icons": [
+  {
+   "src": "bieu-tuong-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "bieu-tuong-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

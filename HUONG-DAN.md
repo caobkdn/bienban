@@ -1,10 +1,10 @@
-# Hướng dẫn cài đặt: Ảnh hiện trường ra biên bản + Sổ đăng ký trên Google
+# Hướng dẫn cài đặt: ứng dụng Kỹ thuật SUG + Sổ đăng ký trên Google
 
 Làm một lần, khoảng 30 phút. Đăng nhập Google bằng **sugbqltn@gmail.com** cho Bước A và Bước B.
 
 Kết quả sau khi xong:
 
-- Nhân viên mở một đường dẫn trên điện thoại, đăng nhập Google, chụp ảnh, chọn phiếu, bấm **Lưu và gửi lên sổ đăng ký**.
+- Nhân viên mở một đường dẫn trên điện thoại, đăng nhập Google, chọn phiếu, chụp ảnh và ghi, bấm **Gửi phiếu**.
 - Sổ tự cấp số phiếu (ví dụ `015/BB-KT/2026`), lưu PDF vào Drive theo **năm / loại phiếu**, ghi một dòng vào sổ.
 
 ---
@@ -115,7 +115,7 @@ Trang **Nhân viên**, cột Quyền: bạn giữ kho chọn **Giữ kho**. Quy�
 
 | Việc | Ai làm |
 |---|---|
-| Xuất vật tư, mượn và trả dụng cụ | Nhân viên |
+| Xuất kho, mượn và trả dụng cụ | Nhân viên |
 | Gửi hóa đơn, bấm Đúng | Người mua |
 | Đối chiếu hàng thực nhận, kiểm kê | Người giữ kho |
 
