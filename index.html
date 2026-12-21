@@ -134,8 +134,10 @@ body[data-v=ghi] .nav,body[data-v=gui] .nav{display:none}
 .padb{width:min(640px,100%)!important}.padb p{margin:0}
 #pad-c{display:block;width:100%;height:auto;aspect-ratio:900/340;background:#fff;border:1px solid var(--vien);border-radius:10px;margin-top:10px;touch-action:none;cursor:crosshair}
 .go3{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:12px}.go3 .btn{padding:0 8px}
+.kyr.ngoai .kyn{grid-column:1/-1;margin:0}.kyr [readonly]{background:var(--bg)}
 .tpr,.kyr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 46px;gap:6px;margin-top:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.tpr input,.kyr input,.kyr select{margin:0}.tpr input:first-child,.kyr input:first-child{grid-column:1/3}.xb{min-height:46px;padding:0;font-size:20px;color:var(--mute)}
+.tpr input,.kyr input,.kyr select{margin:0}.tpr input:first-child,.kyr input:first-child{grid-column:1/3}
+.kyr input[data-k=a],.kyr.ngoai input[data-k=b]{grid-column:1/-1}.xb{min-height:46px;padding:0;font-size:20px;color:var(--mute)}
 .kyr select{grid-column:2/4}.kya{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}.kya .btn{min-height:44px;font-size:14px;padding:0 12px}.kyp{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--mute)}.kyp img{max-height:40px;max-width:120px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px}
 @media(max-width:420px){.kya{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kyp{grid-column:1/-1}}
 .sigm{margin-top:12px}.sigm summary{font-size:15px;font-weight:600;color:var(--x);min-height:44px;display:flex;align-items:center}
@@ -261,14 +263,14 @@ body{padding-left:232px;padding-bottom:110px}
 <label>Công trình / dự án<input data-s="congtrinh" placeholder="Ví dụ: Tòa W2 – Dự án Ecogarden"></label>
 <label>Hạng mục / đối tượng<input data-s="hangmuc" placeholder="Ví dụ: Hệ thống bơm cấp nước"></label>
 <label>Người lập<input data-s="nguoilap" placeholder="Họ tên"></label>
-<label>Đơn vị lập<input data-s="donvi" placeholder="Tên công ty / ban quản lý tòa nhà"></label>
-<label>Địa chỉ<input data-s="diachi" placeholder="Phường, thành phố"></label>
+<label hidden>Đơn vị lập<input data-s="donvi" placeholder="Tên công ty / ban quản lý tòa nhà"></label>
+<label hidden>Địa chỉ<input data-s="diachi" placeholder="Phường, thành phố"></label>
 </div>
-<div class="lgs">
+<div class="lgs" hidden>
 <div><span>Logo công ty</span><img id="lg1" alt="Logo công ty"><div><button class="btn" type="button" data-lg="1">Đổi</button> <button class="btn" type="button" data-lr="1">Mặc định</button></div></div>
 <div><span>Logo dự án, từ trang 2</span><img id="lg2" alt="Logo dự án"><div><button class="btn" type="button" data-lg="2">Đổi</button> <button class="btn" type="button" data-lr="2">Mặc định</button></div></div>
 </div>
-<div class="sigrow"><span>Chữ ký mẫu: <b id="sig-n">0</b> đã lưu</span><button class="btn" id="b-sgd2" type="button">Ký trực tiếp</button><button class="btn" id="b-sgu2" type="button">Tải ảnh chữ ký</button></div>
+<div class="sigrow" hidden><span>Chữ ký mẫu: <b id="sig-n">0</b> đã lưu</span><button class="btn" id="b-sgd2" type="button">Ký trực tiếp</button><button class="btn" id="b-sgu2" type="button">Tải ảnh chữ ký</button></div>
 <input type="file" id="f-lg" accept="image/*" hidden>
 </details>
 <section class="box camp" id="cam">
@@ -327,11 +329,11 @@ body{padding-left:232px;padding-bottom:110px}
 <p class="note">Ảnh chữ ký ký trên giấy trắng sẽ được tách nền tự động. Chữ ký chỉ lưu trong trình duyệt trên máy này, không gửi đi đâu. Chỉ lưu chữ ký của chính mình hoặc của người đã đồng ý cho dùng.</p>
 </details>
 </section>
-<details class="box" id="khac"><summary>Số phiếu, ngày lập, nơi nhận</summary>
+<details class="box" id="khac"><summary>Ngày lập, căn cứ, phụ lục ảnh</summary>
 <div class="g2">
 <label>Số biên bản<input id="ex-so"></label>
 <label>Ngày lập<input id="ex-ngay" type="date"></label>
-<label>Nơi lập<input id="ex-noi" placeholder="Ví dụ: Huế"></label>
+<label hidden>Nơi lập<input id="ex-noi" placeholder="Ví dụ: Huế"></label>
 </div>
 <label id="w-kg">Kính gửi, mỗi dòng một nơi nhận<textarea id="ex-kg" rows="2"></textarea></label>
 <label id="w-cc"><span id="lb-cc">Căn cứ nghiệm thu</span><textarea id="ex-cc" rows="4"></textarea></label>
@@ -444,6 +446,8 @@ let photos=[];
 const imgCache=new Map();
 const S={donvi:'Công ty Cổ phần Dịch vụ Đô thị Green Garden (SUG)',congtrinh:'',hangmuc:'',nguoilap:'',noilap:'Thành phố Huế',thanhphan:'',diachi:'Phường Vỹ Dạ – Thành phố Huế',dv:'',lg1:'',lg2:'',rv:[],rt:[],cv:'',ct:'',cl:'ht'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('abb-set')||'{}'))}catch(e){}
+/* cố định, không cho đổi trên máy */
+Object.assign(S,{donvi:'Công ty Cổ phần Dịch vụ Đô thị Green Garden (SUG)',diachi:'Phường Vỹ Dạ – Thành phố Huế',noilap:'Thành phố Huế',lg1:'',lg2:''});
 const saveS=()=>{try{localStorage.setItem('abb-set',JSON.stringify(S))}catch(e){}};
 
 /* lưu ảnh trên máy */
@@ -764,10 +768,16 @@ function initET(k,force){const s=suggest(k),t=TY[k];
   const o=ET[k]||(ET[k]={so:'01/'+t.code,ky:t.ky.replace('{NL}',S.nguoilap||''),cc:t.cc||CC,kg:t.kg||'',td:'',ref:'',kq:'ok',vv:('Báo cáo kết quả kiểm tra hiện trạng '+lc(S.hangmuc)).trim(),dirty:false});
   if(force)o.kqU=false;if(force||!o.dirty){o.kn=s.kn;if('kq' in s&&!o.kqU)o.kq=s.kq;o.kl=o.kqU?nkText(o.kq):s.kl;o.dirty=false}return o}
 function kqSeg(v){$('#ex-kq').innerHTML=Object.entries(KQ).map(([k,t])=>`<button type="button" class="${k==='ok'?'dat':k==='ko'?'kd':'td'}" data-v="${k}" aria-pressed="${k===v}">${t}</button>`).join('')}
+const MDH={khan:'Khẩn trong 24 giờ',thuong:'Thường trong 3 ngày',lon:'Lớn trong 7 ngày'};
+function tdAuto(){const m=['khan','thuong','lon'].filter(k=>photos.some(p=>(p.md||'thuong')===k));if(!m.length)return '';
+  if(m.length===1)return 'Trong vòng '+({khan:'24 giờ',thuong:'3 ngày',lon:'7 ngày'})[m[0]]+' kể từ khi nhận phiếu';
+  return 'Theo mức độ từng lỗi: '+m.map(k=>MDH[k]).join(', ')+', kể từ khi nhận phiếu'}
 function loadType(){
   const o=initET(cur),t=TY[cur],fx=t.fx.split(' ');
   ex.so.value=(typeof CLOUD!=='undefined'&&CLOUD)?(o.pend?o.pend.so:''):o.so;ex.cc.value=o.cc;ex.kl.value=o.kl;ex.kn.value=o.kn;ex.ky.value=o.ky;ex.vv.value=o.vv;ex.kg.value=o.kg;ex.td.value=o.td;ex.ref.value=o.ref;ex.dv.value=S.dv||'';kqSeg(o.kq);
   for(const [k,el] of Object.entries(FW))el.hidden=!fx.includes(k);
+  FW.kg.hidden=true;o.kg=t.kg||'';ex.kg.value=o.kg;if(typeof CLOUD!=='undefined'&&CLOUD)FW.so.hidden=true;
+  if(cur==='yeucaubh'&&!o.tdU){o.td=tdAuto();ex.td.value=o.td}
   const lb=Object.assign({tp:'Thành phần tham gia',kl:'Kết luận',kn:'Kiến nghị',cc:'Căn cứ',td:'Tiến độ thực hiện',dv:'Đơn vị thực hiện',ref:'Theo phiếu số'},t.lb);
   for(const k of ['tp','kl','kn','cc','td','dv','ref'])$('#lb-'+k).textContent=lb[k];
   for(const n of $$('#sheet .nhom'))n.hidden=![...n.querySelectorAll('[id^=w-]')].some(x=>x.id!=='w-sig'&&!x.hidden);
@@ -778,6 +788,7 @@ function saveType(){const o=ET[cur];if(!o)return;o.so=ex.so.value;o.cc=ex.cc.val
 ex.kl.addEventListener('input',()=>{ET[cur].dirty=true});ex.kn.addEventListener('input',()=>{ET[cur].dirty=true});
 ex.noi.addEventListener('input',()=>{S.noilap=ex.noi.value;saveS()});ex.tp.addEventListener('input',()=>{S.thanhphan=ex.tp.value;saveS()});
 ex.dv.addEventListener('input',()=>{S.dv=ex.dv.value;saveS()});
+ex.td.addEventListener('input',()=>{const o=ET[cur];if(o){o.tdU=!!ex.td.value.trim();o.td=ex.td.value}});
 $('#ex-kq').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=ET[cur];o.kq=b.dataset.v;o.kqU=true;kqSeg(o.kq);if(!o.dirty){o.kl=nkText(o.kq);ex.kl.value=o.kl}veThieu();autoPv()};
 $('#b-sg').onclick=()=>{saveType();initET(cur,true);loadType();autoPv()};
 function openSheet(){if(!photos.length){toast('Chưa có dòng nào. Hãy chụp ảnh hoặc bấm "Ghi không kèm ảnh".');return}di('gui');veGui()}
@@ -789,11 +800,12 @@ const saveSig=()=>{try{localStorage.setItem('abb-sig',JSON.stringify(SIG));retur
 const kyLines=()=>String(ex.ky.value||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,4).map(l=>{const q=l.split('|');return [q[0].trim(),(q[1]||'').trim()]});
 const norm=s=>String(s||'').trim().toLocaleLowerCase('vi');
 function sigFor(o,i,name){const v=o.sg&&o.sg[i];if(v==='none')return null;const s=v?SIG.find(x=>x.id===v):(name?SIG.find(x=>norm(x.name)===norm(name)):null);return s||null}
-const kyRowH=(a,b,s)=>`<div class="kyr"><input data-k="a" value="${esc(a)}" placeholder="Chức danh" list="dl-cd"><button type="button" class="btn xb" data-del aria-label="Xóa người ký">×</button><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}</select><div class="kya"><span class="kyp">${s?`<img src="${s.src}" alt="Chữ ký đang chọn">`:'<i>Chưa chèn chữ ký</i>'}</span><button type="button" class="btn" data-act="draw">Ký trực tiếp</button><button type="button" class="btn" data-act="img">Tải ảnh chữ ký</button></div></div>`;
+/* bên ngoài (CĐT, nhà thầu) ký tay trên bản in, không chèn chữ ký */
+const ngoai=a=>/^(Đại diện CĐT|Chủ đầu tư|Đơn vị thực hiện|Đại diện nhà thầu)/i.test(String(a||'').trim());
+const kyRowH=(a,b,s)=>ngoai(a)?`<div class="kyr ngoai"><input data-k="a" value="${esc(a)}" readonly aria-label="Chức danh"><input data-k="b" value="${esc(b)}" placeholder="Họ tên (có thể để trống)"><select data-k="s" hidden><option value="none"></option></select><p class="note kyn">Ký tay trên bản in, không chèn chữ ký.</p></div>`:`<div class="kyr"><input data-k="a" value="${esc(a)}" readonly aria-label="Chức danh"><input data-k="b" value="${esc(b)}" placeholder="Họ tên" list="dl-nm"><select data-k="s" aria-label="Chữ ký"><option value="none">Để trống, ký tay</option>${SIG.map(x=>`<option value="${esc(x.id)}"${s&&s.id===x.id?' selected':''}>Chèn chữ ký: ${esc(x.name)}</option>`).join('')}</select><div class="kya"><span class="kyp">${s?`<img src="${s.src}" alt="Chữ ký đang chọn">`:'<i>Chưa chèn chữ ký</i>'}</span><button type="button" class="btn" data-act="draw">Ký trực tiếp</button><button type="button" class="btn" data-act="img">Tải ảnh chữ ký</button></div></div>`;
 function renderSigSel(){
   const o=ET[cur];if(!o)return;o.sg=o.sg||{};const L=kyLines();
-  $('#sigsel').innerHTML=L.map(([a,b],i)=>kyRowH(a,b,sigFor(o,i,b))).join('')
-    +(L.length<4?'<button type="button" class="btn sm" id="ky-add">+ Thêm người ký</button>':'');
+  $('#sigsel').innerHTML=L.map(([a,b],i)=>kyRowH(a,b,ngoai(a)?null:sigFor(o,i,b))).join('');
   $('#siglist').innerHTML=SIG.length?SIG.map(x=>`<div class="sgi"><img src="${x.src}" alt=""><span>${esc(x.name)}</span><button class="btn" type="button" data-del="${esc(x.id)}">Xóa</button></div>`).join(''):'<p class="note">Chưa có chữ ký mẫu nào.</p>';
 }
 const kyPrev=r=>{const v=r.querySelector('select').value,s=SIG.find(x=>x.id===v);r.querySelector('.kyp').innerHTML=s?`<img src="${s.src}" alt="Chữ ký đang chọn">`:'<i>Chưa chèn chữ ký</i>'};
@@ -805,8 +817,8 @@ function kySync(){
 $('#sigsel').addEventListener('input',e=>{if(e.target.matches('input'))kySync()});
 $('#sigsel').addEventListener('change',e=>{
   const r=e.target.closest('.kyr');
-  if(r&&e.target.dataset.k==='b'){const sel=r.querySelector('select');if(sel.value==='none'){const m=SIG.find(x=>norm(x.name)===norm(e.target.value));if(m)sel.value=m.id}}
-  if(r)kyPrev(r);kySync();
+  if(r&&e.target.dataset.k==='b'){const sel=r.querySelector('select');if(!sel.hidden&&sel.value==='none'){const m=SIG.find(x=>norm(x.name)===norm(e.target.value));if(m)sel.value=m.id}}
+  if(r&&r.querySelector('.kyp'))kyPrev(r);kySync();
 });
 $('#sigsel').addEventListener('click',e=>{
   if(e.target.id==='ky-add'){e.target.insertAdjacentHTML('beforebegin',kyRowH('','',null));const rows=$('#sigsel').querySelectorAll('.kyr');rows[rows.length-1].querySelector('input').focus();if(rows.length>=4)e.target.remove();return}
@@ -932,7 +944,7 @@ async function make(){
   const thumb=(p,w)=>p&&p.src?`<img class="th" src="${TH[p.id]}" width="${w}" height="${Math.round(w*.75)}" alt=""><div class="tn">Ảnh ${num.get(p.id)} · ${fT(p.t)} ${fD(p.t)}</div>`:'';
   const sign=()=>{const L=String(o.ky||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,4).map(l=>{const q=l.split('|');return [q[0].trim(),(q[1]||'').trim()]});
     if(!L.length)return [];const one=L.length===1;
-    const cell=([a,b],i)=>{const sg=sigFor(o,i,b);return `<div><b>${esc(bb?up(a):a)}</b>${bb?'<i>(Ký, ghi rõ họ tên)</i>':''}<div class="sp">${sg?`<img class="sgn" src="${sg.src}" alt="">`:''}</div><b>${esc(b)}</b></div>`};
+    const cell=([a,b],i)=>{const sg=ngoai(a)?null:sigFor(o,i,b);return `<div><b>${esc(bb?up(a):a)}</b>${bb?'<i>(Ký, ghi rõ họ tên)</i>':''}<div class="sp">${sg?`<img class="sgn" src="${sg.src}" alt="">`:''}</div><b>${esc(b)}</b></div>`};
     return [B(`<div class="sg" style="grid-template-columns:repeat(${one?2:L.length},minmax(0,1fr))">${one?'<div></div>':''}${L.map(cell).join('')}</div>`)]};
   const d=ex.ngay.value?new Date(ex.ngay.value+'T00:00'):new Date();
   const dd=p2(d.getDate()),mm=p2(d.getMonth()+1),yy=d.getFullYear();
@@ -1100,7 +1112,7 @@ const fillList=(id,arr)=>{const el=$(id);if(el)el.innerHTML=(arr||[]).map(v=>`<o
 async function hello(){
   try{const j=await api('hello');
     if(!j.ok){ME=null;accUI(j.loi);return}
-    ME=j;S.nguoilap=j.ten;saveS();const nl=$('[data-s=nguoilap]');if(nl)nl.value=j.ten;
+    ME=j;S.nguoilap=j.ten;saveS();const nl=$('[data-s=nguoilap]');if(nl){nl.value=j.ten;nl.readOnly=true;nl.title='Lấy theo tài khoản đăng nhập'}
     if(j.danhmuc){fillList('#dl-ct',j.danhmuc.toa);fillList('#dl-hm',j.danhmuc.hangmuc);fillList('#dl-nt',j.danhmuc.nhathau)}
     viecBadge(j.dem);khoBadge(j.kho);accUI();if(j.dem&&j.dem.mo)taiNha();
   }catch(e){accUI('Chưa kết nối được sổ đăng ký: '+e.message)}
@@ -1111,7 +1123,7 @@ function gisInit(){
   window.google.accounts.id.renderButton($('#gbtn'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'vi'});
   if(tkOK())hello();else window.google.accounts.id.prompt();
 }
-$('#acc-out').onclick=()=>{TOKEN=null;ME=null;ACCMO=false;ACCMSG='';VIEC=null;KHO=null;$('#viec-n').hidden=$('#kho-n').hidden=$('#h-kho').hidden=true;try{sessionStorage.removeItem('abb-tk');window.google.accounts.id.disableAutoSelect()}catch(e){}accUI();di('home');veNha()};
+$('#acc-out').onclick=()=>{TOKEN=null;ME=null;{const nl=$('[data-s=nguoilap]');if(nl)nl.readOnly=false}ACCMO=false;ACCMSG='';VIEC=null;KHO=null;$('#viec-n').hidden=$('#kho-n').hidden=$('#h-kho').hidden=true;try{sessionStorage.removeItem('abb-tk');window.google.accounts.id.disableAutoSelect()}catch(e){}accUI();di('home');veNha()};
 const blobB64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
 let SENT=[];try{SENT=JSON.parse(localStorage.getItem('abb-sent')||'[]')}catch(e){}
 function renderSent(){const el=$('#sent');if(!el)return;el.hidden=!CLOUD||!SENT.length;
