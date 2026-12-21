@@ -420,6 +420,15 @@ body{padding-left:232px;padding-bottom:110px}
 .pg .cfb{border:1px solid #000;padding:8px 12px 12px;margin-top:14px}.pg .dl{border-bottom:1px dotted #000;height:28px}
 .pg .nn{font-size:13px;margin-top:10px;line-height:1.4}
 .pg .tc{text-align:center;font-weight:700;font-size:17px;margin:4px 0 8px;color:#0070C0}
+/* bản dàn gọn khi chỉ tràn ít sang trang 2 */
+.pg.gon{font-size:16px;line-height:1.38;padding:40px 60px 40px 68px}.pg.gon p{margin:0 0 4px}.pg.gon h3{font-size:15.5px;margin:8px 0 4px}
+.pg.gon .tt{font-size:20px;margin:8px 0 2px}.pg.gon .dt{margin:8px 0 4px}.pg.gon .st{margin:0 0 6px}.pg.gon .kg{margin:4px 0 6px}
+.pg.gon .tr{font-size:14px;line-height:1.32}.pg.gon .tr>div{padding:3px 6px}.pg.gon .fh{margin-bottom:6px}.pg.gon .fh>div{padding:5px 8px}
+.pg.gon .sg{padding-top:8px}.pg.gon .sg .sp{height:72px}.pg.gon img.sgn{max-height:68px}.pg.gon .it{margin-top:6px}.pg.gon .cfb{margin-top:8px;padding:6px 10px 8px}.pg.gon .dl{height:22px}
+.pg.gon .pr{padding:4px 0 4px;gap:8px 14px}.pg.gon .c2{grid-template-columns:300px 300px;justify-content:center}.pg.gon .c2 img{width:300px;height:225px}.pg.gon .c3 img{width:190px;height:143px}.pg.gon .c3{grid-template-columns:190px 190px 190px;justify-content:center}
+.pg.gon img.th{max-width:100%;height:auto}.pg.gon .tc{margin:10px 0 4px}
+.pg.gon2{font-size:15px;line-height:1.3}.pg.gon2 h3{font-size:15px;margin:6px 0 3px}.pg.gon2 .tr{font-size:13.5px}.pg.gon2 .sg .sp{height:62px}.pg.gon2 img.sgn{max-height:58px}
+.pg.gon2 .c2{grid-template-columns:250px 250px}.pg.gon2 .c2 img{width:250px;height:188px}.pg.gon2 .c3 img{width:170px;height:128px}.pg.gon2 .c3{grid-template-columns:170px 170px 170px}.pg.gon2 figcaption{font-size:12px}
 </style>
 <div id="rk" aria-hidden="true"></div><div id="rkp" aria-hidden="true"></div>
 
@@ -959,7 +968,7 @@ async function make(){
   const hm=S.hangmuc?' '+esc(lc(S.hangmuc)):'';
   const dv=(S.dv||'').trim();
   const close=B(`<p class="it">${ty==='khoiluong'?'Phiếu được lập thành ..... bản, chuyển 01 bản cho bộ phận kế hoạch để lập kinh phí và kế hoạch bảo trì.':'Biên bản kết thúc lúc ..... giờ ..... cùng ngày. Các bên đã thống nhất nội dung trên và cùng ký tên. Biên bản lập thành ..... bản có giá trị như nhau.'}</p>`,{kwn:1});
-  const appx=pl&&pics.length?[B('<div class="tc">PHỤ LỤC: HÌNH ẢNH HIỆN TRƯỜNG</div>',{kwn:1,pb:1}),...album(2)]:[];
+  const appx=pl&&pics.length?[B('<div class="tc">PHỤ LỤC: HÌNH ẢNH HIỆN TRƯỜNG</div>',{kwn:1}),...album(2)]:[];
   const C5='44px minmax(0,1.3fr) minmax(0,2fr) 86px 58px';
   const evalRows=G=>G.map((g,i)=>[i+1,vt(g.p),esc(g.p.noidung)||'—',DG[g.p.danhgia]||'',nums(g.ps)]);
   const klG=()=>groups(photos,p=>[p.noidung,p.vitri,p.thietbi,p.dvt].join('|'));
@@ -1031,17 +1040,17 @@ async function make(){
       H3('2. Kết quả kiểm tra:'),...tbl('repeat(5,minmax(0,1fr))',['Số ảnh','Số vị trí','Đạt','Không đạt','Theo dõi'],[[pics.length,uniqV().length,c.dat,c.kd,c.td]],['c','c','c','c','c']),
       H3('3. Vấn đề cần xử lý:'),...(iss.length?iss:[P('Không có điểm không đạt hoặc cần theo dõi.')]),
       ...sec('4. Đánh giá:',lines(o.kl)),...sec('5. Kiến nghị:',lines(o.kn)),B('<p>Trân trọng báo cáo.</p>',{kwn:1}),...sign(),
-      ...(pics.length?[B('<div class="tc">HÌNH ẢNH ĐÍNH KÈM</div>',{kwn:1,pb:1}),...album(3)]:[])];
+      ...(pics.length?[B('<div class="tc">HÌNH ẢNH ĐÍNH KÈM</div>',{kwn:1}),...album(3)]:[])];
   }
-  const pages=paginate(bl);const n=pages.length;
+  let pages=paginate(bl),gon='';if(pages.length===2)for(const lv of [1,2]){const p1=paginate(bl,lv);if(p1.length===1){pages=p1;gon=lv===2?' gon gon2':' gon';break}}const n=pages.length;
   const rh=`<div class="rh"><img src="${logo(1)}" style="height:44px;width:auto" alt=""><img src="${logo(2)}" style="height:50px;width:auto" alt=""></div>`;
-  return {name:`${t.f} ${ymd(Date.now())}.pdf`,html:pages.map((pg,i)=>`<div class="pg${i?' n2':''}">${i?rh:''}<div class="bd">${pg.map(x=>`<div>${x}</div>`).join('')}</div>${n>1?`<div class="ft">Trang ${i+1}/${n}</div>`:''}</div>`)};
+  return {name:`${t.f} ${ymd(Date.now())}.pdf`,html:pages.map((pg,i)=>`<div class="pg${gon}${i?' n2':''}">${i?rh:''}<div class="bd">${pg.map(x=>`<div>${x}</div>`).join('')}</div>${n>1?`<div class="ft">Trang ${i+1}/${n}</div>`:''}</div>`)};
 }
-function paginate(bl){
-  const m=$('#rk');m.innerHTML='<div class="pg" style="height:auto"><div class="bd"></div></div>';const bd=m.querySelector('.bd');
+function paginate(bl,gon){
+  const m=$('#rk');m.innerHTML=`<div class="pg${gon?' gon':''}${gon===2?' gon2':''}" style="height:auto"><div class="bd"></div></div>`;const bd=m.querySelector('.bd');
   const hs=new Map();const hOf=x=>{if(hs.has(x))return hs.get(x);const d=document.createElement('div');d.innerHTML=x;bd.append(d);const h=d.offsetHeight;hs.set(x,h);return h};
-  for(const b of bl)b.hh=hOf(b.x);
-  const H1=1123-64-56-4,H2=1123-118-56-4;let H=H1;const pages=[];let pg=[],u=0;
+  for(const b of bl)b.hh=hOf(b.x);if(gon&&bl.reduce((a,b)=>a+b.hh,0)>1123-84){m.innerHTML='';return [bl.map(b=>b.x),[]]}
+  const H1=gon?1123-40-40-4:1123-64-56-4,H2=1123-118-56-4;let H=H1;const pages=[];let pg=[],u=0;
   const brk=()=>{pages.push(pg);pg=[];u=0;H=H2};
   bl.forEach((b,i)=>{
     if(b.pb&&pg.length)brk();
