@@ -211,6 +211,7 @@ body{padding-left:232px;padding-bottom:110px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:420px){.ktab button{padding:0 4px}.ktab em{margin-left:3px;padding:1px 5px}}
 @media(max-width:999px){body[data-v=viec] .toast{bottom:calc(184px + env(safe-area-inset-bottom))}#xong .btn{display:block;width:100%;margin:8px 0 0}}
+#xong a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 @media(min-width:1000px){.kbar,.vbar{padding:12px 32px;justify-content:flex-start}.kbar .btn{margin:0;max-width:836px}}
 .vs.xg b{color:var(--ink)}.vs.xg.co b{color:var(--la)}
 </style>
@@ -304,7 +305,7 @@ body{padding-left:232px;padding-bottom:110px}
 </div></div>
 
 <main class="wrap" id="sheet" hidden>
-<div class="kok" id="xong" hidden><b id="xong-t"></b><p class="dc" id="xong-m" style="margin:4px 0 8px"></p><button type="button" class="btn" id="b-khop" hidden>Xuất kho cho phiếu này</button><button type="button" class="btn" id="xong-dl" hidden>Lập phiếu khác từ các ảnh này</button><button type="button" class="btn" id="xong-tc">Về trang chủ</button></div>
+<div class="kok" id="xong" hidden><b id="xong-t"></b><p class="dc" id="xong-m" style="margin:4px 0 8px"></p><button type="button" class="btn y" id="xong-pdf" hidden>Tải PDF về máy</button><button type="button" class="btn" id="xong-sh" hidden>Gửi PDF qua Zalo, email…</button><a class="btn" id="xong-dr" target="_blank" rel="noopener" hidden>Mở bản trên Drive</a><p class="note" id="xong-st" role="status" style="margin:6px 0 0"></p><button type="button" class="btn" id="b-khop" hidden>Xuất kho cho phiếu này</button><button type="button" class="btn" id="xong-dl" hidden>Lập phiếu khác từ các ảnh này</button><button type="button" class="btn" id="xong-tc">Về trang chủ</button></div>
 <div class="sx" id="gui-f"><div>
 <div class="thieu" id="thieu"></div>
 <section class="box nhom"><h2>Thông tin phiếu</h2>
@@ -1153,7 +1154,7 @@ $('#b-send').onclick=async()=>{
     const r=await buildPdf();st('Đang gửi lên Google Drive…');
     const j2=await api('save',Object.assign({loai:cur,id:o.pend.id,pdf:await blobB64(r.blob),ngay:ex.ngay.value,congtrinh:S.congtrinh,hangmuc:S.hangmuc},extra));
     if(!j2.ok)throw new Error(j2.loi);
-    o.pend=null;SENT.unshift({so:j2.so,loai:TY[cur].n,url:j2.url,t:Date.now()});SENT=SENT.slice(0,50);try{localStorage.setItem('abb-sent',JSON.stringify(SENT))}catch(e){}
+    LASTPDF={name:String(j2.so||'').replace(/\//g,'-')+' '+r.name,blob:r.blob,url:j2.url||''};o.pend=null;SENT.unshift({so:j2.so,loai:TY[cur].n,url:j2.url,t:Date.now()});SENT=SENT.slice(0,50);try{localStorage.setItem('abb-sent',JSON.stringify(SENT))}catch(e){}
     renderSent();const bhm=j2.baohanh&&j2.baohanh.length?(cur==='yeucaubh'?` Đã đưa ${j2.baohanh.length} lỗi vào danh sách theo dõi bảo hành.`:` Đã đóng ${j2.baohanh.filter(x=>x.dat).length} lỗi, mở lại ${j2.baohanh.filter(x=>!x.dat).length} lỗi.`):'';
     const ten=j2.so,tb=`Đã lưu vào Drive (${j2.thuMuc}) và ghi vào sổ đăng ký.`+bhm;
     if(BHK.includes(cur)){const gone=cur==='kiemtrabh'?photos.filter(x=>x.maLoi):photos.slice();photos=photos.filter(x=>!gone.includes(x));gone.forEach(x=>dbDel(x.id));VIEC=null;renderList();veXong(ten,tb,false)}
@@ -1545,8 +1546,12 @@ function veThieu(){const th=thieuPhieu(),el=$('#thieu'),kq=cur==='nghiemthu'&&!E
 $('#thieu').onclick=e=>{const b=e.target.closest('[data-bs]');if(b){di('ghi');toiDong(b.dataset.bs)}};
 function veGui(){$('#xong').hidden=true;$('#gui-f').hidden=false;$('#bar-gui').hidden=false;$('#b-khop').hidden=true;
   if(!ex.ngay.value)ex.ngay.value=ymd(Date.now());ex.noi.value=S.noilap;ex.tp.value=S.thanhphan;renderTp();loadType();veThieu();veDau();$('#pv').innerHTML='';st('');if(wide())preview(false)}
-function veXong(so,m,cungAnh){$('#xong-t').textContent='Đã gửi phiếu '+so;$('#xong-m').textContent=m;$('#xong-dl').hidden=!cungAnh;$('#xong').hidden=false;$('#gui-f').hidden=true;$('#bar-gui').hidden=true;$('#tieude').textContent='Đã gửi phiếu';$('#phude').textContent=so;document.body.dataset.v='xong';window.scrollTo(0,0)}
-$('#xong-tc').onclick=()=>di('home');$('#xong-dl').onclick=()=>di('lap');
+let LASTPDF=null;
+const pdfFile=()=>LASTPDF&&typeof File==='function'?new File([LASTPDF.blob],LASTPDF.name,{type:'application/pdf'}):null;
+function veXong(so,m,cungAnh){$('#xong-st').textContent='';$('#xong-pdf').hidden=!LASTPDF;const f=pdfFile();$('#xong-sh').hidden=!(f&&navigator.canShare&&navigator.canShare({files:[f]}));const dr=$('#xong-dr');dr.hidden=!(LASTPDF&&LASTPDF.url&&ME&&ME.quyen==='Quản lý');if(LASTPDF&&LASTPDF.url)dr.href=LASTPDF.url;$('#xong-t').textContent='Đã gửi phiếu '+so;$('#xong-m').textContent=m;$('#xong-dl').hidden=!cungAnh;$('#xong').hidden=false;$('#gui-f').hidden=true;$('#bar-gui').hidden=true;$('#tieude').textContent='Đã gửi phiếu';$('#phude').textContent=so;document.body.dataset.v='xong';window.scrollTo(0,0)}
+$('#xong-tc').onclick=()=>di('home');
+$('#xong-pdf').onclick=()=>{if(LASTPDF)saveFile(LASTPDF.name,LASTPDF.blob,m=>{$('#xong-st').textContent=m})};
+$('#xong-sh').onclick=async()=>{const f=pdfFile();if(!f)return;try{await navigator.share({files:[f],title:LASTPDF.name})}catch(e){if(e&&e.name!=='AbortError')$('#xong-st').textContent='Không mở được hộp chia sẻ, hãy bấm Tải PDF về máy.'}};$('#xong-dl').onclick=()=>di('lap');
 matchMedia('(min-width:1000px)').addEventListener('change',()=>{if(document.body.dataset.v!=='xong')veDau()});
 
 /* khởi động */
