@@ -66,7 +66,20 @@ Kết quả sau khi xong:
 | Lọc phiếu theo loại, tòa, tháng, người lập | Trưởng BQL | Sheet, Dữ liệu → Tạo chế độ xem bộ lọc |
 | Gom phiếu theo công việc (khi cần) | Trưởng BQL | Điền cột **Mã hồ sơ**, rồi trong Apps Script chạy hàm **gomTheoMaHoSo** |
 
+## Theo dõi biên bản và báo Telegram (từ 26/12/2026)
+
+Cài một lần sau khi dán mã mới: chọn hàm **caiTheoDoi**, bấm **Chạy**, rồi triển khai phiên bản mới. Chạy lại nhiều lần không sao.
+
+- Mọi phiếu gửi lên đều báo vào nhóm Telegram đã nối (TELEGRAM_CHAT_ID), kèm tệp PDF.
+- Đổi cột **Trạng thái** ở trang Phiếu hoặc Theo dõi bảo hành thì nhóm nhận tin, trang **Nhật ký biên bản** ghi lại.
+- Màu trên sổ và biểu tượng Telegram: Đã lập 🔴, Đã gửi 🔵, Đã ký duyệt 🟣, Hoàn thành 🟢, Hủy ⚪. Lỗi bảo hành: Chờ gửi nhà thầu 🔴, Đã gửi nhà thầu 🔵, Đang xử lý 🟠, Mở lại 🟡, Đã đóng 🟢, Hủy ⚪.
+- Lỗi bảo hành mới ở trạng thái **Chờ gửi nhà thầu**. Hạn xử lý tính từ lúc bấm **Đã gửi nhà thầu** trên ứng dụng hoặc chọn trên sổ.
+- Tin 7:30 nhắc thêm biên bản "Đã gửi" chờ ký quá 3 ngày. Đổi số ngày ở dòng `HAN_CHO_KY` trang Cấu hình.
+- Không chèn, xóa hay đổi thứ tự cột trang Phiếu và Theo dõi bảo hành.
+
 ## Khi sửa mã Apps Script
+
+Trước khi dán, xem dòng `const SHEET_ID` của mã đang chạy: nếu có mã bảng tính thì giữ lại đúng giá trị đó.
 
 Sửa xong phải **Triển khai → Quản lý các bản triển khai → sửa (bút chì) → Phiên bản: Mới → Triển khai**. Địa chỉ `/exec` giữ nguyên, không phải sửa `config.js`.
 

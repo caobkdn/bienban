@@ -1173,11 +1173,11 @@ accUI();renderSent();
 /* việc bảo hành đang mở */
 let VIEC=null,VF='all';
 const hanState=o=>{const n=Date.now();return !o.han?'con':o.han<n?'qua':o.han-n<864e5?'sap':'con'};
-function hanText(o){const n=Date.now(),d=o.han-n,h=Math.round(Math.abs(d)/36e5);if(!o.han)return 'Chưa có hạn';
+function hanText(o){const n=Date.now(),d=o.han-n,h=Math.round(Math.abs(d)/36e5);if(!o.han)return o.tt===CHOGUI?'Chưa gửi nhà thầu':'Chưa có hạn';
   if(d<0)return h>=24?`Quá hạn ${Math.floor(h/24)} ngày`:`Quá hạn ${h} giờ`;return h>=24?`Còn ${Math.floor(h/24)} ngày`:`Còn ${h} giờ`}
 function viecBadge(dem){const el=$('#viec-n');if(!dem){el.hidden=true;return}
   el.hidden=!dem.mo;el.textContent=dem.mo;el.classList.toggle('red',dem.quaHan>0)}
-let VMO='';
+const CHOGUI='Chờ gửi nhà thầu',hanXep=o=>o.tt===CHOGUI?0:o.han||9e15;let VMO='';
 function openViec(ma){VMO=ma||'';if(V!=='viec')di('viec');if(VIEC)renderViec();
   if(!CLOUD){$('#vi-st').textContent='Danh sách lấy từ sổ đăng ký trên Google. Hãy mở trang tại caobkdn.github.io/bienban và đăng nhập Google.';$('#vi-list').innerHTML='';$('#vi-stat').innerHTML='';return}
   loadViec();
@@ -1190,25 +1190,25 @@ async function loadViec(){
 }
 function renderViec(){
   const j=VIEC;if(!j)return;const d=j.dem;
-  const con=j.items.filter(o=>hanState(o)==='con').length;
+  const con=j.items.filter(o=>o.han&&hanState(o)==='con').length;
   $('#vi-stat').innerHTML=[['qua','Quá hạn',d.quaHan],['sap','Dưới 24 giờ',d.sapDen],['con','Còn trong hạn',con],['xg','Đã đóng tháng này',d.dongThang]].map(([c,l,n])=>`<div class="vs ${c}${n?' co':''}"><b>${n}</b><span>${l}</span></div>`).join('');
   const nts=[...new Set(j.items.map(o=>String(o.nt||'').trim()).filter(Boolean))];
-  $('#vi-flt').innerHTML=[['all','Tất cả'],['qua','Quá hạn'],['sap','Dưới 24 giờ'],...nts.map(n=>['nt:'+n,n])].map(([k,l])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${VF===k}">${esc(l)}</button>`).join('');
-  let L=j.items.slice().sort((a,b)=>(a.han||9e15)-(b.han||9e15));
-  if(VF==='qua')L=L.filter(o=>hanState(o)==='qua');else if(VF==='sap')L=L.filter(o=>hanState(o)==='sap');else if(VF.startsWith('nt:'))L=L.filter(o=>String(o.nt||'').trim()===VF.slice(3));
+  $('#vi-flt').innerHTML=[['all','Tất cả'],['qua','Quá hạn'],['sap','Dưới 24 giờ'],['cho','Chưa gửi nhà thầu'],...nts.map(n=>['nt:'+n,n])].map(([k,l])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${VF===k}">${esc(l)}</button>`).join('');
+  let L=j.items.slice().sort((a,b)=>hanXep(a)-hanXep(b));
+  if(VF==='qua')L=L.filter(o=>hanState(o)==='qua');else if(VF==='sap')L=L.filter(o=>hanState(o)==='sap');else if(VF==='cho')L=L.filter(o=>o.tt===CHOGUI);else if(VF.startsWith('nt:'))L=L.filter(o=>String(o.nt||'').trim()===VF.slice(3));
   const inPhieu=new Set(photos.filter(p=>p.maLoi).map(p=>p.maLoi));
-  $('#vi-list').innerHTML=L.length?L.map(o=>`<article class="vc" data-ma="${esc(o.ma)}">
+  $('#vi-list').innerHTML=L.length?L.map(o=>{const kt=`<button type="button" class="btn y" data-va="dong"${inPhieu.has(o.ma)?' disabled':''}>${inPhieu.has(o.ma)?'Đã thêm vào phiếu':'Kiểm tra lại'}</button>`;return `<article class="vc" data-ma="${esc(o.ma)}">
 <div class="vc-h"><span>${esc(o.ma)}</span>${hanTag(o)}</div>
 <h3>${esc([o.tb,o.vt].filter(Boolean).join(', '))||'—'}</h3>
 <div class="vc-d">${esc(o.nd)}${o.yc?`. Yêu cầu: ${esc(o.yc)}`:''}</div>
 <div class="vc-m">${esc([o.ct,'Nhà thầu: '+(o.nt||'chưa ghi'),'Mức độ: '+(o.md||'Thường').toLowerCase()].filter(Boolean).join('. '))}<br>${esc(o.tt)}${o.gui?', gửi '+fT(o.gui)+' '+fD(o.gui):''}</div>
-<div class="vc-a"><button type="button" class="btn" data-va="nhac">Chép tin nhắc</button><button type="button" class="btn y" data-va="dong"${inPhieu.has(o.ma)?' disabled':''}>${inPhieu.has(o.ma)?'Đã thêm vào phiếu':'Kiểm tra lại'}</button></div>
-<details><summary>Việc khác</summary>${o.tt==='Đã gửi nhà thầu'||o.tt==='Mở lại'?'<button type="button" class="btn" data-va="dang">Ghi: nhà thầu đang xử lý</button>':''}<button type="button" class="btn" data-va="kho">Xuất kho cho lỗi này</button>${o.gc?`<pre>${esc(o.gc)}</pre>`:''}</details>
-</article>`).join(''):'<p class="vempty">Không có lỗi nào trong nhóm này.</p>';
+<div class="vc-a"><button type="button" class="btn" data-va="nhac">${o.tt===CHOGUI?'Chép tin gửi':'Chép tin nhắc'}</button>${o.tt===CHOGUI?'<button type="button" class="btn y" data-va="gui">Đã gửi nhà thầu</button>':''}${o.tt===CHOGUI?'':kt}</div>
+<details><summary>Việc khác</summary>${o.tt==='Đã gửi nhà thầu'||o.tt==='Mở lại'?'<button type="button" class="btn" data-va="dang">Ghi: nhà thầu đang xử lý</button>':''}<button type="button" class="btn" data-va="kho">Xuất kho cho lỗi này</button>${o.tt===CHOGUI?kt:''}${o.gc?`<pre>${esc(o.gc)}</pre>`:''}</details>
+</article>`}).join(''):'<p class="vempty">Không có lỗi nào trong nhóm này.</p>';
   if(VMO){const c=$('#vi-list').querySelector(`[data-ma="${VMO}"]`);VMO='';if(c)setTimeout(()=>window.scrollTo(0,c.getBoundingClientRect().top+scrollY-90),30)}
   const n=inPhieu.size;$('#vi-bar').hidden=!n;$('#vi-sel').textContent=`${n} lỗi đã thêm vào phiếu kiểm tra`;
 }
-function nhacText(o){return `Kính gửi ${o.nt||'Quý nhà thầu'},\nBan quản lý tòa nhà xin nhắc lỗi bảo hành ${o.ma} (phiếu ${o.so}):\n- ${[o.tb,o.vt].filter(Boolean).join(', ')}: ${o.nd}\n- Hạn xử lý: ${o.han?fT(o.han)+' ngày '+fD(o.han):'—'} (${hanText(o).toLowerCase()}).\nĐề nghị đơn vị bố trí xử lý và phản hồi lại Ban quản lý tòa nhà. Trân trọng.`}
+function nhacText(o){return `Kính gửi ${o.nt||'Quý nhà thầu'},\nBan quản lý tòa nhà ${o.tt===CHOGUI?'đề nghị xử lý':'xin nhắc'} lỗi bảo hành ${o.ma} (phiếu ${o.so}):\n- ${[o.tb,o.vt].filter(Boolean).join(', ')}: ${o.nd}\n- Hạn xử lý: ${o.han?fT(o.han)+' ngày '+fD(o.han)+' ('+hanText(o).toLowerCase()+')':({'Khẩn':'24 giờ','Lớn':'7 ngày'}[o.md]||'3 ngày')+' kể từ khi nhận tin này'}.\nĐề nghị đơn vị bố trí xử lý và phản hồi lại Ban quản lý tòa nhà. Trân trọng.`}
 async function addCheck(ma){
   if(photos.some(p=>p.maLoi===ma)){toast('Lỗi này đã có trong phiếu kiểm tra.');return}
   const j=await api('chitiet',{ma});if(!j.ok)throw new Error(j.loi);const o=j.item;
@@ -1227,7 +1227,8 @@ $('#vi-list').addEventListener('click',async e=>{
   if(b.dataset.va==='dong'&&!DAGUI&&cur!=='kiemtrabh'&&photos.length){hoi(`<b>Đang làm dở ${photos.length} dòng</b><br>${esc(TY[cur].n)}. Phiếu kiểm tra sau bảo hành phải lập riêng.`,[['Quay lại làm nốt phiếu đó',()=>di('ghi')],['Bỏ các dòng đó, kiểm tra lỗi này',()=>{donSach();b.click()}],['Đóng']]);return}
   if(b.dataset.va==='kho'){openKho({phieu:o.ma,noi:o.vt||''});return}
   b.disabled=true;
-  try{if(b.dataset.va==='dang'){const j=await api('capnhat',{ma,tt:'Nhà thầu đang xử lý'});if(!j.ok)throw new Error(j.loi);toast('Đã ghi: nhà thầu đang xử lý '+ma);await loadViec()}
+  try{if(b.dataset.va==='gui'){const j=await api('capnhat',{ma,tt:'Đã gửi nhà thầu'});if(!j.ok)throw new Error(j.loi);toast('Đã ghi: gửi nhà thầu '+ma+'. Hạn xử lý tính từ bây giờ.');await loadViec()}
+    if(b.dataset.va==='dang'){const j=await api('capnhat',{ma,tt:'Nhà thầu đang xử lý'});if(!j.ok)throw new Error(j.loi);toast('Đã ghi: nhà thầu đang xử lý '+ma);await loadViec()}
     if(b.dataset.va==='dong'){$('#vi-st').textContent='Đang lấy ảnh trước xử lý của '+ma+'…';await addCheck(ma);$('#vi-st').textContent='';renderViec();toast('Đã thêm '+ma+' vào phiếu kiểm tra. Thêm lỗi khác, hoặc bấm Chụp ảnh sau xử lý.')}}
   catch(x){$('#vi-st').textContent='Chưa làm được: '+(x&&x.message||x);b.disabled=false}
 });
@@ -1496,7 +1497,7 @@ const MAY=()=>matchMedia('(min-width:1000px)').matches;
 const HASH={home:'',lap:'#lap',ghi:'#ghi',gui:'#gui',viec:'#viec',kho:'#kho'};
 function veDau(){const n=photos.length,ct=[S.congtrinh,S.hangmuc].filter(Boolean).join(', ');
   const T={home:MAY()?['Trang chủ','Phiếu bảo hành, bảo trì và kho vật tư của bộ phận Kỹ thuật']:['Kỹ thuật SUG','Bảo hành, bảo trì, kho vật tư'],lap:['Lập phiếu','Chọn loại việc, rồi chọn phiếu'],
-    ghi:[TY[cur].n,ct||'Chưa ghi công trình'],gui:[TY[cur].n,n?`${n} dòng, ${photos.filter(p=>p.src).length} ảnh`:ct],viec:['Theo dõi bảo hành','Lỗi đã gửi nhà thầu, chưa đóng'],kho:['Kho vật tư','Mọi lượt lấy, nhập đều ghi tên người làm']}[V];
+    ghi:[TY[cur].n,ct||'Chưa ghi công trình'],gui:[TY[cur].n,n?`${n} dòng, ${photos.filter(p=>p.src).length} ảnh`:ct],viec:['Theo dõi bảo hành','Lỗi bảo hành chưa đóng'],kho:['Kho vật tư','Mọi lượt lấy, nhập đều ghi tên người làm']}[V];
   $('#tieude').textContent=T[0];$('#phude').textContent=T[1]}
 function nap(v){ /* chỉ vẽ lại, không đụng lịch sử trình duyệt */
   const cu=V;if(v!=='lap')LAPM='';else if(cu!=='lap'&&!LAPM)LAPM=BHK.includes(cur)?'bh':'bt';
@@ -1534,7 +1535,7 @@ function donSachRoi(k){di('ghi');donSach()}
 /* trang chủ */
 function veNha(){const n=photos.length,d=$('#dang');d.hidden=!n;
   if(n){$('#dang-h').textContent=DAGUI?'Đã gửi '+DAGUI:'Phiếu đang làm dở';$('#dang-t').textContent=DAGUI?`Còn giữ ${n} dòng để lập phiếu khác`:`${TY[cur].n}, ${n} dòng`}
-  const L=VIEC&&VIEC.items?VIEC.items.slice().sort((a,b)=>(a.han||9e15)-(b.han||9e15)).slice(0,3):[];$('#h-viec').hidden=!L.length;
+  const L=VIEC&&VIEC.items?VIEC.items.slice().sort((a,b)=>hanXep(a)-hanXep(b)).slice(0,3):[];$('#h-viec').hidden=!L.length;
   $('#h-vl').innerHTML=L.map(o=>`<button type="button" class="dong" data-ma="${esc(o.ma)}"><div><b>${esc([o.tb,o.vt].filter(Boolean).join(', ')||o.nd)}</b><span>${esc([o.ct,o.tt].filter(Boolean).join(', '))}</span></div>${hanTag(o)}</button>`).join('')}
 const hanTag=o=>`<span class="tag ${({qua:'do',sap:'cam',con:''})[hanState(o)]}">${hanText(o)}</span>`;
 let NHAVIEC=false;
