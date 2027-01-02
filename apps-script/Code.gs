@@ -2065,12 +2065,20 @@ function trangTri(sh, ten) {
   sh.setFrozenRows(1); sh.setFrozenColumns(f.giu);
   f.an.forEach(c => sh.hideColumns(c));
   sh.setTabColor(f.mau);
+  // Công thức không dùng dấu phẩy ngăn tham số, vì sổ tiếng Việt dùng dấu chấm phẩy
+  if (ten === TAB_BH) {
+    const ca = sh.getRange(2, 1, hang, n);
+    sh.setConditionalFormatRules([
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$N2="Đã đóng"').setBackground('#E6F4EA').setRanges([ca]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=($F2<>"")*($F2<NOW())*($N2<>"Đã đóng")*($N2<>"Hủy")').setBackground('#FCE8E6').setRanges([ca]).build()]);
+    caiMauTrangThai(sh, B.tt, MAU_LOI);
+  }
   if (ten === TAB_DN) caiMauTrangThai(sh, D.tt, MAU_DN);
   if (ten === TAB_KHO) { // tô dòng sắp hết; chữ đỏ ở ô tồn bằng 0
     const a = sh.getRange(2, K.ten, hang, 1), b = sh.getRange(2, K.ton, hang, 1);
     sh.setConditionalFormatRules([
-      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($A2<>"",$J2<=0)').setBackground('#F8D7DA').setFontColor('#8B1A24').setBold(true).setRanges([b]).build(),
-      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($A2<>"",$K2<>"",$K2>0,$J2<=$K2)').setBackground('#FFF1B8').setRanges([a, b]).build()]);
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=($A2<>"")*($J2<=0)').setBackground('#F8D7DA').setFontColor('#8B1A24').setBold(true).setRanges([b]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=($A2<>"")*($K2<>"")*($K2>0)*($J2<=$K2)').setBackground('#FFF1B8').setRanges([a, b]).build()]);
   }
 }
 function trangTriBaoCao(sh) {
@@ -2118,16 +2126,16 @@ function dinhDang3So() {
   [TAB_NV, TAB_CH].forEach(n => trangTri(ss().getSheetByName(n), n));
   lapTongQuan(p, 'SỔ PHIẾU KỸ THUẬT SUG', [
     ['Tổng số phiếu', "=COUNTA('Phiếu'!B2:B)", 'Mọi loại phiếu đã cấp số'],
-    ['Phiếu đã gửi, chờ ký', "=COUNTIF('Phiếu'!K2:K,\"Đã gửi\")", 'Trạng thái "Đã gửi"'],
-    ['Lỗi bảo hành đang mở', "=COUNTA('Theo dõi bảo hành'!A2:A)-COUNTIF('Theo dõi bảo hành'!N2:N,\"Đã đóng\")-COUNTIF('Theo dõi bảo hành'!N2:N,\"Hủy\")", 'Chưa đóng, chưa hủy'],
+    ['Phiếu đã gửi, chờ ký', "=SUMPRODUCT(--('Phiếu'!K2:K=\"Đã gửi\"))", 'Trạng thái "Đã gửi"'],
+    ['Lỗi bảo hành đang mở', "=SUMPRODUCT(('Theo dõi bảo hành'!A2:A<>\"\")*('Theo dõi bảo hành'!N2:N<>\"Đã đóng\")*('Theo dõi bảo hành'!N2:N<>\"Hủy\"))", 'Chưa đóng, chưa hủy'],
     ['Lỗi bảo hành quá hạn', "=SUMPRODUCT(('Theo dõi bảo hành'!F2:F<>\"\")*('Theo dõi bảo hành'!F2:F<NOW())*('Theo dõi bảo hành'!N2:N<>\"Đã đóng\")*('Theo dõi bảo hành'!N2:N<>\"Hủy\"))", 'Quá hạn xử lý, cần nhắc nhà thầu']],
     [[TAB_PHIEU, 'Tất cả phiếu, trạng thái và tệp PDF'], [TAB_BH, 'Từng lỗi bảo hành, hạn xử lý, nhà thầu'], [TAB_NT, 'Liên hệ và ngày hết bảo hành'], [TAB_DM, 'Danh sách tòa, hạng mục, nhà thầu để chọn sẵn trên ứng dụng'], [TAB_NKBB, 'Ai đổi gì, lúc nào']]);
   lapTongQuan(k, 'SỔ KHO VẬT TƯ SUG', [
     ['Số mã trong kho', "=COUNTA('Kho vật tư'!A2:A)", 'Vật tư và dụng cụ'],
     ['Mã có tồn bằng 0', "=SUMPRODUCT(('Kho vật tư'!A2:A<>\"\")*('Kho vật tư'!J2:J<=0))", 'Ô tồn tô đỏ'],
     ['Mã sắp hết', "=SUMPRODUCT(('Kho vật tư'!A2:A<>\"\")*('Kho vật tư'!K2:K<>\"\")*('Kho vật tư'!J2:J<='Kho vật tư'!K2:K))", 'Tồn đến mức tối thiểu; mã chưa đặt mức thì không tính'],
-    ['Món đề nghị chờ xuất', "=COUNTIF('Đề nghị vật tư'!K2:K,\"Chờ xuất\")", 'Người giữ kho cần xác nhận'],
-    ['Dòng nhập chờ đối chiếu', "=COUNTIF('Nhật ký kho'!O2:O,\"Chờ đối chiếu\")", 'Đếm hàng thực nhận']],
+    ['Món đề nghị chờ xuất', "=SUMPRODUCT(--('Đề nghị vật tư'!K2:K=\"Chờ xuất\"))", 'Người giữ kho cần xác nhận'],
+    ['Dòng nhập chờ đối chiếu', "=SUMPRODUCT(--('Nhật ký kho'!O2:O=\"Chờ đối chiếu\"))", 'Đếm hàng thực nhận']],
     [[TAB_KHO, 'Danh mục, tồn kho, chỗ để'], [TAB_DN, 'Ai cần gì, cho phiếu nào, đã cấp chưa'], [TAB_NK, 'Mọi lượt nhập, xuất, mượn, trả, kiểm kê, sửa'], [TAB_HD, 'Hóa đơn mua hàng và ảnh']]
       .concat(k.getSheets().map(s => s.getName()).filter(n => /^BC kho /.test(n)).map(n => [n, 'Báo cáo nhập xuất tồn tháng'])));
 }
