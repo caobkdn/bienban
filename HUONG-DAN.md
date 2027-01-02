@@ -50,7 +50,7 @@ Kết quả sau khi xong:
 
 ## Bước D. Cấp quyền và giao cho nhân viên
 
-1. Trong Sheet, trang **Nhân viên**, mỗi người một dòng: Email Gmail, Họ tên, Chức vụ, Quyền (*Nhân viên* hoặc *Quản lý*), Hoạt động (*Có*).
+1. Trong Sheet, trang **Nhân viên**, mỗi người một dòng: Email Gmail, Họ tên, Chức vụ, Quyền (*Nhân viên*, *Giữ kho* hoặc *Quản lý*), Hoạt động (*Có*).
    - Nhân viên nghỉ việc: đổi **Hoạt động** thành *Không*. Không xóa dòng, để sổ còn tra được ai đã lập phiếu nào.
 2. Trang **Danh mục**: điền tòa, hạng mục, nhà thầu. Trên điện thoại sẽ hiện thành danh sách chọn sẵn.
 3. Gửi đường dẫn cho nhân viên. Trên điện thoại: mở bằng Chrome hoặc Safari → **Thêm vào màn hình chính**.
@@ -76,6 +76,21 @@ Cài một lần sau khi dán mã mới: chọn hàm **caiTheoDoi**, bấm **Ch�
 - Lỗi bảo hành mới ở trạng thái **Chờ gửi nhà thầu**. Hạn xử lý tính từ lúc bấm **Đã gửi nhà thầu** trên ứng dụng hoặc chọn trên sổ.
 - Tin 7:30 nhắc thêm biên bản "Đã gửi" chờ ký quá 3 ngày. Đổi số ngày ở dòng `HAN_CHO_KY` trang Cấu hình.
 - Không chèn, xóa hay đổi thứ tự cột trang Phiếu và Theo dõi bảo hành.
+
+## Ba sổ riêng (từ 02/01/2027)
+
+Google chia sẻ theo cả tệp, nên dữ liệu được tách thành ba sổ:
+
+| Sổ | Ai xem | Trang |
+|---|---|---|
+| Sổ đăng ký (cấu hình) | Chỉ Trưởng BQL | Nhân viên, Cấu hình |
+| SỔ PHIẾU KỸ THUẬT SUG | Quyền *Nhân viên*, *Quản lý* | Phiếu, Theo dõi bảo hành, Nhà thầu, Danh mục, Nhật ký biên bản |
+| SỔ KHO VẬT TƯ SUG | Quyền *Giữ kho*, *Quản lý* | Kho vật tư, Đề nghị vật tư, Nhật ký kho, Hóa đơn kho, BC kho |
+
+- Tách: chạy hàm **tach3So** một lần. Mã chép, so từng ô rồi mới chuyển; trang cũ được đổi tên "(cũ) …" và ẩn.
+- Thêm người: điền đủ dòng ở trang **Nhân viên**. Khi Quyền và Hoạt động = *Có* đã điền, người đó tự được xem đúng sổ (chỉ xem). Đổi Hoạt động thành *Không* thì tự rút quyền xem.
+- Nhân viên không tự xuất kho: gửi **Đề nghị vật tư**, người giữ kho xác nhận thì kho mới trừ. Nhập kho chỉ dành cho người giữ kho và Quản lý.
+- Kẻ lại cho đẹp: chạy **dinhDang3So** bất cứ lúc nào, không đổi dữ liệu.
 
 ## Khi sửa mã Apps Script
 

@@ -12,6 +12,12 @@
 // Để trống nếu mã Apps Script được mở từ menu Tiện ích mở rộng của chính Sheet đó.
 const SHEET_ID = '';
 function ss() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
+/* Ba sổ riêng để chia quyền xem (Google chia sẻ theo cả tệp, không theo trang):
+ * ss() = sổ cấu hình, chỉ Trưởng BQL; sp() = sổ phiếu kỹ thuật; sk() = sổ kho vật tư.
+ * Chưa chạy tach3So() thì hai dòng SO_PHIEU_ID, SO_KHO_ID còn trống và cả ba là một sổ như cũ. */
+const SO_MO = {};
+function moSo(khoa) { if (!SO_MO[khoa]) { const id = cfg(khoa); SO_MO[khoa] = id ? SpreadsheetApp.openById(id) : ss(); } return SO_MO[khoa]; }
+const sp = () => moSo('SO_PHIEU_ID'), sk = () => moSo('SO_KHO_ID');
 
 const TAB_PHIEU = 'Phiếu';
 const TAB_NV = 'Nhân viên';
@@ -46,7 +52,7 @@ function setup() {
   const book = ss();
   const me = Session.getEffectiveUser().getEmail();
 
-  let sh = book.getSheetByName(TAB_PHIEU) || book.insertSheet(TAB_PHIEU, 0);
+  let sh = sp().getSheetByName(TAB_PHIEU) || sp().insertSheet(TAB_PHIEU, 0);
   if (sh.getLastRow() === 0) {
     sh.appendRow(COT);
     sh.setFrozenRows(1);
@@ -64,12 +70,12 @@ function setup() {
     nv.appendRow([me, 'Trưởng Ban quản lý tòa nhà', 'Trưởng Ban quản lý tòa nhà', 'Quản lý', 'Có']);
     nv.setFrozenRows(1);
     nv.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#D9E2F3');
-    nv.getRange(2, 4, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Nhân viên', 'Quản lý'], true).build());
+    nv.getRange(2, 4, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Nhân viên', 'Giữ kho', 'Quản lý'], true).build());
     nv.getRange(2, 5, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Có', 'Không'], true).build());
     nv.setColumnWidth(1, 240); nv.setColumnWidth(2, 200);
   }
 
-  let dm = book.getSheetByName(TAB_DM) || book.insertSheet(TAB_DM);
+  let dm = sp().getSheetByName(TAB_DM) || sp().insertSheet(TAB_DM);
   if (dm.getLastRow() === 0) {
     dm.appendRow(['Tòa / công trình', 'Hạng mục', 'Nhà thầu']);
     dm.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#D9E2F3');
@@ -118,10 +124,12 @@ function doPost(e) {
   const u = xacThuc(req.token);
   if (!u.ok) return out(u);
   try {
+    // Người giữ kho chỉ làm việc kho, không vào phần phiếu
+    if (/^(viec|capnhat|chitiet|reserve|save)$/.test(String(req.action)) && u.quyen === 'Giữ kho') return out({ ok: false, loi: 'Tài khoản giữ kho chỉ dùng mục Kho.' });
     if (req.action === 'hello') {
       const dm = danhMuc(); let dem = null;
-      try { const d = dsViec(); dem = d.dem; dm.nhathau = [...new Set(d.nhathau.map(n => n.ten).concat(dm.nhathau))]; } catch (e) {}
-      return out({ ok: true, ten: u.ten, email: u.email, quyen: u.quyen, danhmuc: dm, dem: dem, kho: (() => { try { return khoDem(u); } catch (e) { return null; } })() });
+      if (u.quyen !== 'Giữ kho') try { const d = dsViec(); dem = d.dem; dm.nhathau = [...new Set(d.nhathau.map(n => n.ten).concat(dm.nhathau))]; } catch (e) {}
+      return out({ ok: true, ten: u.ten, email: u.email, quyen: u.quyen, danhmuc: dm, dem: dem, so: soCuaToi(u), kho: (() => { try { return khoDem(u); } catch (e) { return null; } })() });
     }
     if (req.action === 'viec') return out(dsViec());
     if (req.action === 'capnhat') return out(capNhatViec(req, u));
@@ -166,7 +174,7 @@ function timNhanVien(email) {
 }
 
 function danhMuc() {
-  const sh = ss().getSheetByName(TAB_DM);
+  const sh = sp().getSheetByName(TAB_DM);
   if (!sh || sh.getLastRow() < 2) return { toa: [], hangmuc: [], nhathau: [] };
   const v = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
   const col = i => [...new Set(v.map(r => String(r[i] || '').trim()).filter(Boolean))];
@@ -180,7 +188,7 @@ function capSo(req, u) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const sh = ss().getSheetByName(TAB_PHIEU);
+    const sh = sp().getSheetByName(TAB_PHIEU);
     const nam = String(req.ngay || '').slice(0, 4) || String(new Date().getFullYear());
     const duoi = '/' + L[2] + '/' + nam;
     let max = 0;
@@ -206,7 +214,7 @@ function luuPhieu(req, u) {
   const L = LOAI[req.loai];
   if (!L) return { ok: false, loi: 'Loại phiếu không hợp lệ.' };
   if (!req.pdf) return { ok: false, loi: 'Không có tệp PDF.' };
-  const sh = ss().getSheetByName(TAB_PHIEU);
+  const sh = sp().getSheetByName(TAB_PHIEU);
   const row = timDong(sh, req.id);
   if (!row) return { ok: false, loi: 'Không tìm thấy số phiếu đã cấp, hãy gửi lại.' };
   const v = sh.getRange(row, 1, 1, COT.length).getValues()[0];
@@ -227,7 +235,7 @@ function luuPhieu(req, u) {
   if (req.ghichu) sh.getRange(row, C.gc).setValue(req.ghichu);
   let bh = null;
   if (req.loai === 'yeucaubh' || req.loai === 'kiemtrabh') {
-    if (!ss().getSheetByName(TAB_BH)) setupBaoHanh();
+    if (!sp().getSheetByName(TAB_BH)) setupBaoHanh();
     bh = req.loai === 'yeucaubh' ? ghiLoiBaoHanh(String(v[C.so - 1]), req, u) : dongLoiBaoHanh(String(v[C.so - 1]), req, u);
   }
   // Phiếu đã lưu xong; lỗi Telegram hay nhật ký không được làm hỏng việc gửi phiếu
@@ -256,7 +264,7 @@ function thuMucCon(cha, ten) {
  * Tệp gốc vẫn nằm nguyên chỗ cũ, nên xem được theo cả loại phiếu lẫn theo công việc.
  */
 function gomTheoMaHoSo() {
-  const sh = ss().getSheetByName(TAB_PHIEU);
+  const sh = sp().getSheetByName(TAB_PHIEU);
   if (sh.getLastRow() < 2) return;
   const root = DriveApp.getFolderById(cfg('THU_MUC_GOC_ID'));
   const fHS = thuMucCon(root, 'THEO HỒ SƠ CÔNG VIỆC');
@@ -291,7 +299,7 @@ const BH_TT = ['Chờ gửi nhà thầu', 'Đã gửi nhà thầu', 'Nhà thầu
 const MUCDO = { khan: ['Khẩn', 1], thuong: ['Thường', 3], lon: ['Lớn', 7] };
 
 function setupBaoHanh() {
-  const book = ss();
+  const book = sp();
   let sh = book.getSheetByName(TAB_BH) || book.insertSheet(TAB_BH, 1);
   if (sh.getLastRow() === 0) {
     sh.appendRow(BH_COT);
@@ -330,7 +338,7 @@ function canCfg(k, note) {
 }
 
 function nhaThau() {
-  const sh = ss().getSheetByName(TAB_NT);
+  const sh = sp().getSheetByName(TAB_NT);
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().filter(r => String(r[0]).trim()).map(r => ({
     ten: String(r[0]).trim(), hangmuc: String(r[1] || ''), lienhe: String(r[2] || ''), dt: String(r[3] || ''),
@@ -343,7 +351,7 @@ const fmt = (d, f) => d ? Utilities.formatDate(new Date(d), TZ, f || 'dd/MM/yyyy
 const htmlEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function bhRows() {
-  const sh = ss().getSheetByName(TAB_BH);
+  const sh = sp().getSheetByName(TAB_BH);
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, BH_COT.length).getValues().map((r, i) => ({ row: i + 2, r: r }));
 }
@@ -367,7 +375,7 @@ function luuAnh(b64, ten) {
 
 /* Ghi các lỗi của một phiếu yêu cầu vào danh sách theo dõi */
 function ghiLoiBaoHanh(soPhieu, req, u) {
-  const sh = ss().getSheetByName(TAB_BH);
+  const sh = sp().getSheetByName(TAB_BH);
   const now = new Date();
   const out = [];
   (req.items || []).forEach((it, i) => {
@@ -383,7 +391,7 @@ function ghiLoiBaoHanh(soPhieu, req, u) {
 
 /* Đóng hoặc mở lại lỗi theo phiếu kiểm tra sau bảo hành */
 function dongLoiBaoHanh(soPhieu, req, u) {
-  const sh = ss().getSheetByName(TAB_BH);
+  const sh = sp().getSheetByName(TAB_BH);
   const rows = bhRows();
   const now = new Date();
   const kq = [];
@@ -427,7 +435,7 @@ function dsViec() {
       dongThang: all.filter(o => o.tt === 'Đã đóng' && o.dong >= thang.getTime()).length } };
 }
 function capNhatViec(req, u) {
-  const sh = ss().getSheetByName(TAB_BH);
+  const sh = sp().getSheetByName(TAB_BH);
   const x = bhRows().find(y => y.r[B.ma - 1] === req.ma);
   if (!x) return { ok: false, loi: 'Không tìm thấy lỗi ' + req.ma };
   const cu = String(x.r[B.tt - 1]);
@@ -513,7 +521,7 @@ function layChatId() {
 }
 /* Nhắc việc mỗi sáng: lỗi quá hạn, đến hạn trong 24 giờ, lỗi chưa gửi nhà thầu và biên bản chờ ký */
 function nhacViec() {
-  const sh = ss().getSheetByName(TAB_BH);
+  const sh = sp().getSheetByName(TAB_BH);
   const now = Date.now();
   const xs = bhRows().filter(x => x.r[B.ma - 1] && dangMo(bhObj(x)));
   const cho = xs.filter(x => x.r[B.tt - 1] === 'Chờ gửi nhà thầu'), gui = xs.filter(x => x.r[B.tt - 1] !== 'Chờ gửi nhà thầu');
@@ -554,11 +562,11 @@ const catChu = (s, n) => { s = String(s == null ? '' : s); return s.length > n ?
 /* Ghi ngày giờ dạng chuỗi năm-tháng-ngày: Sheet tự hiểu là ngày ở mọi ngôn ngữ,
  * và không bị bỏ trống khi dòng đang bị bộ lọc ẩn (ghi thẳng kiểu Date thì bị). */
 function ghiNgay(sh, row, col, d) {
-  sh.getRange(row, col).setValue(Utilities.formatDate(d, ss().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss'));
+  sh.getRange(row, col).setValue(Utilities.formatDate(d, sh.getParent().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss'));
 }
 function ghiNhatKy(so, loai, cu, moi, ai, noi) {
   try {
-    const sh = ss().getSheetByName(TAB_NKBB);
+    const sh = sp().getSheetByName(TAB_NKBB);
     if (sh) sh.appendRow([new Date(), so, loai, cu, moi, ai, noi]);
   } catch (e) { console.error(e); }
 }
@@ -579,7 +587,7 @@ function tinPhieuMoi(tenLoai, v, req, u, bh) {
 
 /* Biên bản chờ ký quá hạn và số biên bản lập xong chưa gửi */
 function phieuTheoDoi(han, now) {
-  const sh = ss().getSheetByName(TAB_PHIEU), kq = { choKy: [], chuaGui: 0 };
+  const sh = sp().getSheetByName(TAB_PHIEU), kq = { choKy: [], chuaGui: 0 };
   if (!sh || sh.getLastRow() < 2) return kq;
   const cot = Math.min(sh.getMaxColumns(), CT.capnhat);
   sh.getRange(2, 1, sh.getLastRow() - 1, cot).getValues().forEach(r => {
@@ -631,13 +639,13 @@ function sauDoiPhieu(sh, row, cu, ai, noi) {
 function khiSuaSo(e) {
   if (!e || !e.range) return;
   const sh = e.range.getSheet(), ten = sh.getName();
+  if (ten === TAB_NV) { if (cfg('SO_PHIEU_ID')) chiaSeTheoQuyen(); return; }
+  nhatKySuaTay(e, sh, ten);
   const col = ten === TAB_PHIEU ? C.tt : ten === TAB_BH ? B.tt : 0;
   if (!col || e.range.getColumn() > col || e.range.getLastColumn() < col) return;
   const mau = ten === TAB_PHIEU ? MAU_PHIEU : MAU_LOI, mot = e.range.getNumRows() === 1 && e.range.getNumColumns() === 1;
   const cu = mot ? String(e.oldValue || '') : '';
-  let ai = '';
-  try { const em = e.user ? String(e.user.getEmail() || '').toLowerCase() : ''; if (em) ai = (timNhanVien(em) || {}).ten || em; } catch (x) {}
-  ai = ai || 'Sửa trên sổ';
+  const ai = aiSua(e);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   const tin = [];
   try {
@@ -659,7 +667,7 @@ function caiMauTrangThai(sh, col, mau) {
 }
 /* Chạy một lần sau khi dán mã mới */
 function caiTheoDoi() {
-  const book = ss();
+  const book = sp();
   setupBaoHanh();
   canCfg('HAN_CHO_KY', 'Số ngày chờ ký trước khi bot nhắc biên bản "Đã gửi" (để trống = 3)');
 
@@ -684,8 +692,7 @@ function caiTheoDoi() {
     nk.setColumnWidths(1, NKBB_COT.length, 160);
     nk.getRange(2, 1, nk.getMaxRows() - 1, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   }
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'khiSuaSo').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('khiSuaSo').forSpreadsheet(book).onEdit().create();
+  caiTriggerSo();
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'nhacViec')) caiNhacViec();
   tg('✅ Đã bật theo dõi biên bản: báo phiếu mới kèm PDF, báo khi đổi trạng thái, nhắc biên bản chờ ký lúc 7:30.');
 }
@@ -722,7 +729,7 @@ const khoO = s => { s = khoCat(s, 500); return /^[=+\-@]/.test(s) ? "'" + s : s;
 
 /* ---------- Bật kho: tạo các trang (chạy lại nhiều lần không mất dữ liệu) ---------- */
 function setupKho() {
-  const book = ss();
+  const book = sk();
   const tao = (ten, cot, rong) => {
     const sh = book.getSheetByName(ten) || book.insertSheet(ten);
     if (sh.getLastRow() === 0) {
@@ -743,7 +750,8 @@ function setupKho() {
   h.getRange(2, H.t, 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   h.getRange(2, H.ngay, 3000, 1).setNumberFormat('@');
   h.hideColumns(H.dl, 2);
-  const nv = book.getSheetByName(TAB_NV);
+  khoTrangDeNghi();
+  const nv = ss().getSheetByName(TAB_NV);
   if (nv) {
     nv.getRange(1, NV_TG).setValue('Telegram ID');
     nv.getRange(2, 4, 500, 1).setDataValidation(kv(['Nhân viên', 'Giữ kho', 'Quản lý']));
@@ -759,11 +767,11 @@ function setupKho() {
   canCfg('KHO_WEBHOOK_KEY', 'Tự điền khi nối bot');
   canCfg('KHO_HAN_MUON', 'Số ngày mượn dụng cụ trước khi nhắc, mặc định 3');
 }
-const khoDaBat = () => !!(ss().getSheetByName(TAB_KHO) && ss().getSheetByName(TAB_NK) && ss().getSheetByName(TAB_HD));
+const khoDaBat = () => !!(sk().getSheetByName(TAB_KHO) && sk().getSheetByName(TAB_NK) && sk().getSheetByName(TAB_HD));
 
 /* ---------- Đọc kho ---------- */
 function khoBang(tab, n) {
-  const sh = ss().getSheetByName(tab);
+  const sh = (tab === TAB_NV ? ss() : tab === TAB_PHIEU ? sp() : sk()).getSheetByName(tab);
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, n).getValues().map((r, i) => ({ row: i + 2, r: r }));
 }
@@ -802,7 +810,7 @@ const khoThieu = o => o.hd && o.loai === 'Vật tư' && o.min != null && o.min >
 
 /* Ghi lại các cột tổng trên trang Kho cho những mã vừa thay đổi */
 function khoCapNhatTon(mas) {
-  const t = khoTinh(), sh = ss().getSheetByName(TAB_KHO);
+  const t = khoTinh(), sh = sk().getSheetByName(TAB_KHO);
   (mas || Object.keys(t.m)).filter((v, i, a) => a.indexOf(v) === i).forEach(ma => {
     const o = t.m[ma];
     if (!o) return;
@@ -815,7 +823,7 @@ function tinhLaiTonKho() { khoCapNhatTon(null); }
 
 function khoGhiDong(rows) {
   if (!rows.length) return;
-  const sh = ss().getSheetByName(TAB_NK);
+  const sh = sk().getSheetByName(TAB_NK);
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, NK_COT.length).setValues(rows);
 }
 function khoDong(id, loai, o, sl, u, x) {
@@ -835,13 +843,16 @@ function khoYeuCau(req, u) {
   if (a === 'khoBat') { if (u.quyen !== 'Quản lý') return { ok: false, loi: 'Chỉ Quản lý mới bật được kho.' }; setupKho(); return { ok: true }; }
   if (!khoDaBat()) return { ok: true, chuaBat: true, quyen: u.quyen };
   if (a === 'khoDs') return khoDs(u);
+  if (a === 'khoDeNghi') return khoDeNghi(req, u);
+  if (a === 'khoHuyDn') return khoHuyDn(req, u);
+  if (a === 'khoNoiTg') return khoMaNoi(u);
+  if (!khoQuanLy(u)) return { ok: false, loi: a === 'khoGhi' ? 'Người giữ kho mới ghi xuất, mượn, trả. Hãy tải lại trang rồi gửi đề nghị vật tư.' : 'Việc này dành cho người giữ kho hoặc Quản lý.' };
+  if (a === 'khoXuLyDn') return khoXuLyDn(req, u);
   if (a === 'khoGhi') return khoGhi(req, u);
   if (a === 'khoAnh') return khoNhanAnh(req, u);
   if (a === 'khoHd') return khoXemHd(req, u);
   if (a === 'khoNhap') return khoNhap(req, u);
   if (a === 'khoHuyHd') return khoHuyHd(req, u);
-  if (a === 'khoNoiTg') return khoMaNoi(u);
-  if (!khoQuanLy(u)) return { ok: false, loi: 'Việc này dành cho người giữ kho hoặc Quản lý.' };
   if (a === 'khoDoiChieu') return khoDoiChieu(req, u);
   if (a === 'khoKiemKe') return khoKiemKe(req, u);
   if (a === 'khoSua') return khoSua(req, u);
@@ -854,18 +865,18 @@ function khoYeuCau(req, u) {
 
 function khoDem(u) {
   if (!khoDaBat()) return null;
-  const t = khoTinh(), all = Object.keys(t.m).map(k => t.m[k]);
-  const hd = khoBang(TAB_HD, HD_COT.length).filter(x => x.r[H.tt - 1] === HD_CHO && (khoQuanLy(u) || x.r[H.email - 1] === u.email)).length;
-  return { thieu: all.filter(khoThieu).length, hd: hd, muon: all.reduce((a, o) => a + o.muon.filter(p => p.email === u.email).length, 0),
-    doichieu: khoQuanLy(u) ? khoChoDoiChieu(t.nk, u).length : 0 };
+  const t = khoTinh(), all = Object.keys(t.m).map(k => t.m[k]), ql = khoQuanLy(u);
+  const dn = khoDsDn().filter(d => d.tt === DN_CHO && (ql || d.email === u.email)).length;
+  return { thieu: ql ? all.filter(khoThieu).length : 0, hd: ql ? khoBang(TAB_HD, HD_COT.length).filter(x => x.r[H.tt - 1] === HD_CHO).length : 0,
+    muon: all.reduce((a, o) => a + o.muon.filter(p => p.email === u.email).length, 0), doichieu: ql ? khoChoDoiChieu(t.nk, u).length : 0, denghi: dn };
 }
 const khoChoDoiChieu = (nk, u) => nk.filter(x => x.r[N.loai - 1] === 'Nhập' && x.r[N.dc - 1] === 'Chờ đối chiếu');
 
 function khoDs(u) {
-  const t = khoTinh();
+  const t = khoTinh(), ql = khoQuanLy(u);
   const items = Object.keys(t.m).map(k => t.m[k]).filter(o => o.hd).map(o => ({ ma: o.ma, ten: o.ten, nhom: o.nhom, loai: o.loai, dvt: o.dvt, ton: o.ton, con: o.con,
-    min: o.min, cho: o.cho, tt: o.tt, ten2: o.ten2, muon: o.muon, thieu: khoThieu(o) }));
-  const nk = t.nk.slice(-400).reverse().map(x => { const r = x.r; return { t: ms(r[N.t - 1]), loai: r[N.loai - 1], ma: String(r[N.ma - 1]), ten: r[N.ten - 1], sl: khoSo(r[N.sl - 1]), dvt: r[N.dvt - 1],
+    min: o.min, cho: o.cho, tt: o.tt, ten2: o.ten2, muon: ql ? o.muon : o.muon.filter(p => p.email === u.email), thieu: khoThieu(o) }));
+  const nk = t.nk.filter(x => x.r[N.loai - 1] !== NK_SUA).slice(-400).reverse().map(x => { const r = x.r; return { t: ms(r[N.t - 1]), loai: r[N.loai - 1], ma: String(r[N.ma - 1]), ten: r[N.ten - 1], sl: khoSo(r[N.sl - 1]), dvt: r[N.dvt - 1],
     noi: r[N.noi - 1], phieu: r[N.phieu - 1], nguoi: r[N.nguoi - 1], toi: r[N.email - 1] === u.email, gc: r[N.gc - 1] }; });
   const dem = {};
   nk.filter(x => x.loai === 'Xuất').forEach(x => { dem[x.ma] = (dem[x.ma] || 0) + (x.toi ? 3 : 1); });
@@ -873,8 +884,8 @@ function khoDs(u) {
   bhRows().map(bhObj).filter(dangMo).slice(-40).reverse().forEach(o => phieu.push({ so: o.ma, nhom: 'Lỗi bảo hành đang mở', mota: [o.tb, o.vt].filter(Boolean).join(', ') }));
   khoBang(TAB_PHIEU, COT.length).slice(-40).reverse().forEach(x => { const so = String(x.r[C.so - 1]);
     if (x.r[C.tt - 1] !== 'Hủy' && x.r[C.tt - 1] !== 'Đang tạo' && !/\/(YCBH|KTBH|DMHS|BC)\//.test(so)) phieu.push({ so: so, nhom: 'Phiếu bảo trì gần đây', mota: [x.r[C.loai - 1], x.r[C.hm - 1] || x.r[C.vt - 1]].filter(Boolean).join(', ') }); });
-  const hd = khoBang(TAB_HD, HD_COT.length).filter(x => x.r[H.tt - 1] === HD_CHO && (khoQuanLy(u) || x.r[H.email - 1] === u.email)).map(khoHdObj);
-  const out = { ok: true, quyen: u.quyen, email: u.email, items: items, nhatky: nk.slice(0, 150), hayDung: Object.keys(dem).filter(k => t.m[k] && t.m[k].hd).sort((a, b) => dem[b] - dem[a]).slice(0, 10),
+  const hd = khoBang(TAB_HD, HD_COT.length).filter(x => ql && x.r[H.tt - 1] === HD_CHO).map(khoHdObj);
+  const out = { ok: true, quyen: u.quyen, email: u.email, items: items, nhatky: nk.filter(x => ql || x.toi).slice(0, 150), deNghi: khoDsDn().filter(d => ql ? true : d.email === u.email).reverse().sort((a, b) => (b.tt === DN_CHO) - (a.tt === DN_CHO)).slice(0, 60), hayDung: Object.keys(dem).filter(k => t.m[k] && t.m[k].hd).sort((a, b) => dem[b] - dem[a]).slice(0, 10),
     phieu: phieu, hoadon: hd.map(h => ({ ma: h.ma, nguoi: h.nguoi, t: h.t, ban: h.ban, ngay: h.ngay, dong: h.items.length, nguon: h.nguon })), dem: khoDem(u),
     coGemini: !!cfg('GEMINI_KEY'), bot: cfg('KHO_BOT_TEN'), daNoiTg: !!khoTgCua(u.email), hanMuon: khoSo(cfg('KHO_HAN_MUON')) || 3 };
   if (khoQuanLy(u)) out.doiChieu = khoChoDoiChieu(t.nk, u).map(x => ({ row: x.row, id: x.r[N.id - 1], ma: x.r[N.ma - 1], ten: x.r[N.ten - 1], sl: khoSo(x.r[N.sl - 1]), dvt: x.r[N.dvt - 1], nguoi: x.r[N.nguoi - 1], t: ms(x.r[N.t - 1]), hd: x.r[N.hd - 1],
@@ -885,55 +896,57 @@ function khoDs(u) {
 
 /* Xuất, mượn, trả */
 function khoGhi(req, u, nguon) {
-  const L = { xuat: 'Xuất', muon: 'Mượn', tra: 'Trả' }[req.loai];
+  return khoKhoa(() => khoGhiTrong(req, u, nguon));
+}
+/* Phần ghi, gọi khi đã giữ khóa. Loại 'capphat' là cấp theo đề nghị: vật tư thì xuất, dụng cụ thì cho mượn */
+function khoGhiTrong(req, u, nguon) {
+  const cap = req.loai === 'capphat', L = cap ? 'Xuất' : { xuat: 'Xuất', muon: 'Mượn', tra: 'Trả' }[req.loai];
   if (!L) return { ok: false, loi: 'Loại thao tác không hợp lệ.' };
   const id = khoCat(req.id, 60), ds = (req.items || []).slice(0, 50);
   if (!id || !ds.length) return { ok: false, loi: 'Chưa chọn vật tư nào.' };
   if (L === 'Xuất' && !khoCat(req.noi) && !khoCat(req.phieu)) return { ok: false, loi: 'Ghi giúp dùng ở đâu hoặc chọn phiếu liên quan.' };
-  return khoKhoa(() => {
-    const t = khoTinh();
-    // Gửi lại do mạng rớt: giao dịch đã ghi rồi thì không ghi lần hai
-    if (t.nk.some(x => x.r[N.id - 1] === id)) return { ok: true, daGhi: true, ton: khoTonCua(t, ds.map(i => i.ma)) };
-    const rows = [], thieu = [], truoc = {}, gop = {};
-    for (const i of ds) { const sl = khoSo(i.sl); if (!sl || sl <= 0) return { ok: false, loi: 'Số lượng phải lớn hơn 0.' }; gop[i.ma] = (gop[i.ma] || 0) + sl; }
-    for (const ma of Object.keys(gop)) {
-      const o = t.m[ma], sl = khoTron(gop[ma]);
-      if (!o || !o.hd) return { ok: false, loi: 'Không có mã ' + ma + ' trong kho.' };
-      const x = { noi: req.noi, phieu: req.phieu, gc: req.ghichu, nguon: nguon };
-      if (L === 'Xuất' && o.loai === 'Dụng cụ') return { ok: false, loi: o.ten + ' là dụng cụ, hãy dùng mục Mượn trả.' };
-      if (L !== 'Xuất' && o.loai !== 'Dụng cụ') return { ok: false, loi: o.ten + ' là vật tư tiêu hao, hãy dùng mục Xuất.' };
-      if (L === 'Trả') {
-        const p = o.muon.find(y => y.email === (req.nguoiMuon || u.email));
-        if (!p || p.sl < sl) return { ok: false, loi: 'Không thấy lượt mượn ' + o.ten + ' tương ứng.' };
-        if (p.email !== u.email && !khoQuanLy(u)) return { ok: false, loi: 'Dụng cụ này do ' + p.ten + ' mượn. Người mượn hoặc người giữ kho mới ghi trả được.' };
-        x.nguoi = p.ten; x.email = p.email;
-        x.gc = [p.email !== u.email ? 'Người ghi trả: ' + u.ten : '', req.hong ? 'Trả về bị hỏng' : '', req.ghichu].filter(Boolean).join('. ');
-      } else if (o.con < sl) {
-        if (L === 'Mượn') return { ok: false, loi: o.ten + (o.muon.length ? ' đang do ' + o.muon.map(p => p.ten).join(', ') + ' mượn.' : ' không còn trong kho.') };
-        thieu.push({ ma: ma, ten: o.ten, ton: o.con, can: sl, dvt: o.dvt });
-        x.gc = [req.ghichu, 'Xuất quá số tồn trên sổ (' + khoChu(o.con) + '), cần kiểm kê'].filter(Boolean).join('. ');
-      }
-      truoc[ma] = khoThieu(o);
-      rows.push(khoDong(id, L, o, sl, u, x));
+  const t = khoTinh();
+  // Gửi lại do mạng rớt: giao dịch đã ghi rồi thì không ghi lần hai
+  if (t.nk.some(x => x.r[N.id - 1] === id)) return { ok: true, daGhi: true, ton: khoTonCua(t, ds.map(i => i.ma)) };
+  const rows = [], thieu = [], truoc = {}, gop = {};
+  for (const i of ds) { const sl = khoSo(i.sl); if (!sl || sl <= 0) return { ok: false, loi: 'Số lượng phải lớn hơn 0.' }; gop[i.ma] = (gop[i.ma] || 0) + sl; }
+  for (const ma of Object.keys(gop)) {
+    const o = t.m[ma], sl = khoTron(gop[ma]);
+    if (!o || !o.hd) return { ok: false, loi: 'Không có mã ' + ma + ' trong kho.' };
+    const Li = cap && o.loai === 'Dụng cụ' ? 'Mượn' : L, x = { noi: req.noi, phieu: req.phieu, gc: req.ghichu, nguon: nguon };
+    if (Li === 'Xuất' && o.loai === 'Dụng cụ') return { ok: false, loi: o.ten + ' là dụng cụ, hãy dùng mục Mượn trả.' };
+    if (Li !== 'Xuất' && o.loai !== 'Dụng cụ') return { ok: false, loi: o.ten + ' là vật tư tiêu hao, hãy dùng mục Xuất.' };
+    if (L === 'Trả') {
+      const p = o.muon.find(y => y.email === (req.nguoiMuon || u.email));
+      if (!p || p.sl < sl) return { ok: false, loi: 'Không thấy lượt mượn ' + o.ten + ' tương ứng.' };
+      if (p.email !== u.email && !khoQuanLy(u)) return { ok: false, loi: 'Dụng cụ này do ' + p.ten + ' mượn. Người mượn hoặc người giữ kho mới ghi trả được.' };
+      x.nguoi = p.ten; x.email = p.email;
+      x.gc = [p.email !== u.email ? 'Người ghi trả: ' + u.ten : '', req.hong ? 'Trả về bị hỏng' : '', req.ghichu].filter(Boolean).join('. ');
+    } else if (o.con < sl) {
+      if (Li === 'Mượn') return { ok: false, loi: o.ten + (o.muon.length ? ' đang do ' + o.muon.map(p => p.ten).join(', ') + ' mượn.' : ' không còn trong kho.') };
+      thieu.push({ ma: ma, ten: o.ten, ton: o.con, can: sl, dvt: o.dvt });
+      x.gc = [req.ghichu, 'Xuất quá số tồn trên sổ (' + khoChu(o.con) + '), cần kiểm kê'].filter(Boolean).join('. ');
     }
-    if (thieu.length && !req.vuot) return { ok: false, thieu: thieu, loi: 'Sổ đang ghi không đủ: ' + thieu.map(x => x.ten + ' còn ' + khoChu(x.ton) + ' ' + x.dvt).join('; ') };
-    khoGhiDong(rows);
-    if (L === 'Trả' && req.hong) Object.keys(gop).forEach(ma => ss().getSheetByName(TAB_KHO).getRange(t.m[ma].row, K.tt).setValue('HỎNG'));
-    const s = khoCapNhatTon(Object.keys(gop));
-    const het = L === 'Xuất' ? Object.keys(gop).filter(ma => khoThieu(s.m[ma]) && !truoc[ma]) : [];
-    if (het.length || thieu.length || (L === 'Trả' && req.hong)) khoBaoNhom([
-      het.length ? '📉 <b>Sắp hết:</b> ' + het.map(ma => htmlEsc(s.m[ma].ten) + ' còn ' + khoChu(s.m[ma].ton) + ' ' + htmlEsc(s.m[ma].dvt)).join('; ') : '',
-      thieu.length ? '⚠️ <b>Cần kiểm kê:</b> ' + thieu.map(x => htmlEsc(x.ten)).join('; ') + ' (' + htmlEsc(u.ten) + ' xuất nhiều hơn số tồn trên sổ)' : '',
-      L === 'Trả' && req.hong ? '🔧 <b>Dụng cụ hỏng:</b> ' + Object.keys(gop).map(ma => htmlEsc(s.m[ma].ten)).join('; ') + ' (' + htmlEsc(u.ten) + ' báo)' : ''].filter(Boolean).join('\n'));
-    return { ok: true, ton: khoTonCua(s, Object.keys(gop)) };
-  });
+    truoc[ma] = khoThieu(o);
+    rows.push(khoDong(id, Li, o, sl, u, x));
+  }
+  if (thieu.length && !req.vuot) return { ok: false, thieu: thieu, loi: 'Sổ đang ghi không đủ: ' + thieu.map(x => x.ten + ' còn ' + khoChu(x.ton) + ' ' + x.dvt).join('; ') };
+  khoGhiDong(rows);
+  if (L === 'Trả' && req.hong) Object.keys(gop).forEach(ma => sk().getSheetByName(TAB_KHO).getRange(t.m[ma].row, K.tt).setValue('HỎNG'));
+  const s = khoCapNhatTon(Object.keys(gop));
+  const het = L === 'Xuất' ? Object.keys(gop).filter(ma => khoThieu(s.m[ma]) && !truoc[ma]) : [];
+  if (het.length || thieu.length || (L === 'Trả' && req.hong)) khoBaoNhom([
+    het.length ? '📉 <b>Sắp hết:</b> ' + het.map(ma => htmlEsc(s.m[ma].ten) + ' còn ' + khoChu(s.m[ma].ton) + ' ' + htmlEsc(s.m[ma].dvt)).join('; ') : '',
+    thieu.length ? '⚠️ <b>Cần kiểm kê:</b> ' + thieu.map(x => htmlEsc(x.ten)).join('; ') + ' (' + htmlEsc(u.ten) + ' xuất nhiều hơn số tồn trên sổ)' : '',
+    L === 'Trả' && req.hong ? '🔧 <b>Dụng cụ hỏng:</b> ' + Object.keys(gop).map(ma => htmlEsc(s.m[ma].ten)).join('; ') + ' (' + htmlEsc(u.ten) + ' báo)' : ''].filter(Boolean).join('\n'));
+  return { ok: true, ton: khoTonCua(s, Object.keys(gop)) };
 }
 const khoTonCua = (t, mas) => mas.filter(m => t.m[m]).map(m => ({ ma: m, ten: t.m[m].ten, ton: t.m[m].ton, con: t.m[m].con, dvt: t.m[m].dvt }));
 
 /* Người giữ kho đối chiếu hàng thực nhận; sai số thì sửa ngay tại dòng nhập */
 function khoDoiChieu(req, u) {
   return khoKhoa(() => {
-    const sh = ss().getSheetByName(TAB_NK);
+    const sh = sk().getSheetByName(TAB_NK);
     const x = khoBang(TAB_NK, NK_COT.length).find(y => y.row === Number(req.row) && y.r[N.id - 1] === req.id && y.r[N.ma - 1] === req.ma);
     if (!x || x.r[N.dc - 1] !== 'Chờ đối chiếu') return { ok: false, loi: 'Dòng này đã được đối chiếu.' };
     if (u.quyen !== 'Quản lý' && x.r[N.email - 1] === u.email) return { ok: false, loi: 'Người mua không tự đối chiếu hàng mình mua.' };
@@ -964,12 +977,16 @@ function khoSua(req, u) {
   return khoKhoa(() => {
     const o = khoTinh().m[req.ma];
     if (!o) return { ok: false, loi: 'Không có mã ' + req.ma };
-    const sh = ss().getSheetByName(TAB_KHO);
+    const sh = sk().getSheetByName(TAB_KHO);
     if (req.ten != null && khoCat(req.ten)) sh.getRange(o.row, K.ten).setValue(khoO(req.ten));
     if (req.cho != null) sh.getRange(o.row, K.cho).setValue(khoO(req.cho));
     if (req.min !== undefined) { const n = khoSo(req.min); sh.getRange(o.row, K.min).setValue(n == null ? '' : n); }
     if (req.loai === 'Vật tư' || req.loai === 'Dụng cụ') sh.getRange(o.row, K.loai).setValue(req.loai);
     if (req.tt != null) sh.getRange(o.row, K.tt).setValue(khoO(req.tt));
+    const doi = [['Tên', o.ten, req.ten != null && khoCat(req.ten) ? khoCat(req.ten) : null], ['Chỗ để', o.cho, req.cho != null ? khoCat(req.cho) : null],
+      ['Mức tối thiểu', o.min == null ? '' : o.min, req.min !== undefined ? (khoSo(req.min) == null ? '' : khoSo(req.min)) : null], ['Loại', o.loai, req.loai || null], ['Tình trạng', o.tt, req.tt != null ? khoCat(req.tt) : null]]
+      .filter(d => d[2] !== null && String(d[1]) !== String(d[2])).map(d => d[0] + ': ' + (d[1] === '' ? 'trống' : d[1]) + ' → ' + (d[2] === '' ? 'trống' : d[2]));
+    if (doi.length) khoGhiDong([khoDong('SUA' + Date.now(), NK_SUA, o, '', u, { gc: doi.join('; ') })]);
     return { ok: true };
   });
 }
@@ -1095,7 +1112,7 @@ function khoHdObj(x) {
 }
 const khoHd = ma => { const x = khoBang(TAB_HD, HD_COT.length).find(y => y.r[H.ma - 1] === ma); return x ? khoHdObj(x) : null; };
 function khoLuuHd(h) {
-  const sh = ss().getSheetByName(TAB_HD);
+  const sh = sk().getSheetByName(TAB_HD);
   sh.getRange(h.row, H.ban, 1, 4).setValues([[khoO(h.ban), h.ngay, h.items.length, h.tt]]);
   sh.getRange(h.row, H.dl).setValue(JSON.stringify({ items: h.items, cho: h.cho, tin: h.tin }));
 }
@@ -1116,7 +1133,7 @@ function khoTaoHd(b64, mime, hash, u, nguon) {
     const ds = khoBang(TAB_HD, HD_COT.length);
     const ma = 'HD' + String(ds.reduce((a, x) => Math.max(a, parseInt(String(x.r[H.ma - 1]).slice(2), 10) || 0), 0) + 1).padStart(4, '0');
     const anh = f.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime || 'image/jpeg', ma + '.jpg'));
-    const sh = ss().getSheetByName(TAB_HD);
+    const sh = sk().getSheetByName(TAB_HD);
     sh.appendRow([ma, new Date(), u.ten, u.email, khoO(khoCat(g.noi_ban, 80)), khoNgayDoc(g.ngay), items.length, HD_CHO, anh.getUrl(), JSON.stringify({ items: items }), hash, nguon]);
     return { hd: khoHd(ma) };
   });
@@ -1178,7 +1195,7 @@ function khoChot(h0, u, nguon, choTrung) {
       const cu = khoBang(TAB_HD, HD_COT.length).map(khoHdObj).find(x => x.tt === HD_XONG && x.ma !== h.ma && x.ngay === h.ngay && ky(x.items) === ky(h.items));
       if (cu) return { ok: false, trung: cu.ma, loi: 'Giống hệt hóa đơn ' + cu.ma + ' đã nhập (cùng ngày, cùng hàng).' };
     }
-    const sh = ss().getSheetByName(TAB_KHO), rows = [], doi = [];
+    const sh = sk().getSheetByName(TAB_KHO), rows = [], doi = [];
     dong.forEach(i => {
       let o = i.moi ? khoTrungTen(i.ten, Object.keys(t.m).map(k => t.m[k]).filter(x => x.hd)) : t.m[i.ma];
       if (!o) {
@@ -1229,7 +1246,7 @@ function khoChuyenSoCu() {
     rows.push([p + String(++dem[p]).padStart(3, '0'), khoO(ten), khoO(nhom), dc ? 'Dụng cụ' : 'Vật tư', khoO(String(r[2]).trim().toLowerCase()), ton, 0, 0, 0, ton, '', '', khoO(tt), '', '', khoO(gc), 'Kỹ thuật', 'Có']);
   });
   if (!rows.length) return { ok: false, loi: 'Không tìm thấy dòng vật tư nào trong trang đó.' };
-  ss().getSheetByName(TAB_KHO).getRange(2, 1, rows.length, KHO_COT.length).setValues(rows);
+  sk().getSheetByName(TAB_KHO).getRange(2, 1, rows.length, KHO_COT.length).setValues(rows);
   return { ok: true, n: rows.length, vt: dem.VT, dc: dem.DC };
 }
 
@@ -1254,15 +1271,16 @@ function khoBaoCao(thang) {
     const o = t.m[k], a = khoTron(o.dau + (dau[k] || 0)), e = g[k] || { n: 0, nt: [], x: 0, xt: [], md: [], dc: 0 };
     return [i + 1, khoO(o.ten), khoO(o.dvt), a, duy(e.nt), e.n || '', duy(e.xt), e.x || '', khoO(e.md.join('; ')), e.dc || '', khoTron(a + e.n - e.x + e.dc), khoO(o.tt), khoO(o.gc)];
   });
-  const book = ss(), sh = book.getSheetByName(ten) || book.insertSheet(ten);
+  const book = sk(), sh = book.getSheetByName(ten) || book.insertSheet(ten);
   sh.clear();
   const cot = ['STT', 'Tên thiết bị, vật tư', 'ĐVT', 'Tồn đầu tháng', 'Ngày nhập', 'SL nhập', 'Ngày xuất', 'SL xuất', 'Mục đích, người nhận', 'Điều chỉnh kiểm kê', 'Tồn cuối tháng', 'Tình trạng', 'Ghi chú'];
+  sh.getBandings().forEach(b => b.remove());
   sh.getRange(1, 1).setValue('DANH SÁCH VẬT TƯ, TRANG THIẾT BỊ – THÁNG ' + m[2] + '/' + m[1]).setFontWeight('bold');
   sh.getRange(2, 1).setValue('Đơn vị: Bộ phận Kỹ thuật');
   sh.getRange(5, 5, rows.length + 1, 1).setNumberFormat('@'); sh.getRange(5, 7, rows.length + 1, 1).setNumberFormat('@');
   sh.getRange(4, 1, 1, cot.length).setValues([cot]).setFontWeight('bold').setBackground('#D9E2F3').setWrap(true);
   if (rows.length) sh.getRange(5, 1, rows.length, cot.length).setValues(rows);
-  sh.setFrozenRows(4); sh.setColumnWidth(2, 260); sh.setColumnWidth(9, 320);
+  trangTriBaoCao(sh);
   return { ok: true, tab: ten, n: rows.length, url: (() => { try { return book.getUrl() + '#gid=' + sh.getSheetId(); } catch (e) { return ''; } })() };
 }
 
@@ -1355,6 +1373,7 @@ function khoTinNhan(m) {
   const tep = m.photo && m.photo.length ? m.photo[m.photo.length - 1] : (m.document && /^image\/(jpeg|png|webp)$/.test(m.document.mime_type || '') ? m.document : null);
   if (tep) {
     if (!u) { khoNhan(m.chat.id, 'Chưa biết bạn là ai. Mở ứng dụng, mục <b>Kho</b>, bấm <b>Nối Telegram</b> một lần: ' + APP_URL + '#kho', null, { reply_to_message_id: m.message_id }); return; }
+    if (!khoQuanLy(u)) { khoNhan(m.chat.id, 'Nhập kho dành cho người giữ kho. Đưa hóa đơn cho người giữ kho để nhập.', null, { reply_to_message_id: m.message_id }); return; }
     if ((tep.file_size || 0) > 6e6) { khoNhan(m.chat.id, 'Ảnh quá lớn, gửi dạng ảnh thường giúp.'); return; }
     const cho = khoNhan(m.chat.id, '⏳ Đang đọc hóa đơn…', null, { reply_to_message_id: m.message_id });
     let tin, kb = null, hd = null;
@@ -1466,11 +1485,12 @@ function khoNutBam(q) {
   const bao = (s, to) => tgK('answerCallbackQuery', Object.assign({ callback_query_id: q.id }, s ? { text: s, show_alert: !!to } : {}));
   const p = String(q.data || '').split(':');
   if (p[0] === 'x') { khoNutXuat(q, p, bao); return; }
+  if (p[0] === 'd') { khoNutDn(q, p, bao); return; }
   if (p[0] !== 'k') { bao(); return; }
   const u = khoNguoiTg(q.from.id), h = khoHd(p[1]);
   if (!u) { bao('Mở ứng dụng, mục Kho, bấm Nối Telegram trước.', true); return; }
   if (!h || h.tt !== HD_CHO) { bao('Hóa đơn này đã xử lý xong.', true); return; }
-  if (h.email !== u.email && !khoQuanLy(u)) { bao('Chỉ ' + h.nguoi + ' hoặc người giữ kho mới bấm được.', true); return; }
+  if (!khoQuanLy(u)) { bao('Người giữ kho mới nhập kho được.', true); return; }
   const a = p[2], cu = h.tin || { c: q.message.chat.id, m: q.message.message_id };
   h.tin = cu;
   const xong = (tin, kb) => tgK('editMessageText', Object.assign({ chat_id: cu.c, message_id: cu.m, text: tin, parse_mode: 'HTML' }, kb ? { reply_markup: kb } : {}));
@@ -1561,6 +1581,7 @@ function khoLenhChu(m, u, chu, rieng) {
   }
   if (!u) { khoNhan(m.chat.id, 'Chưa biết bạn là ai. Mở ứng dụng, mục <b>Kho</b>, bấm <b>Nối Telegram</b> một lần: ' + APP_URL + '#kho', null, { reply_to_message_id: m.message_id }); return true; }
   c.remove('klu_' + ng);
+  if (loai === 'nhap' && !khoQuanLy(u)) { khoNhan(m.chat.id, 'Nhập kho dành cho người giữ kho.', null, { reply_to_message_id: m.message_id }); return true; }
   if (!than.trim()) {
     const r = khoNhan(m.chat.id, '<a href="tg://user?id=' + m.from.id + '">' + htmlEsc(m.from.first_name || u.ten) + '</a>: ' + KHO_MAU[loai], { force_reply: true, selective: true });
     if (r) { c.put('klt_' + m.chat.id + '_' + r.message_id, loai, 3600); c.put('klu_' + ng, loai, 600); }
@@ -1619,7 +1640,7 @@ function khoTaoNhapTay(m, u, dong, cungDong) {
   const h = khoKhoa(() => {
     const ds = khoBang(TAB_HD, HD_COT.length);
     const ma = 'HD' + String(ds.reduce((a, x) => Math.max(a, parseInt(String(x.r[H.ma - 1]).slice(2), 10) || 0), 0) + 1).padStart(4, '0');
-    ss().getSheetByName(TAB_HD).appendRow([ma, new Date(), u.ten, u.email, khoO(ban), fmt(new Date(), 'yyyy-MM-dd'), items.length, HD_CHO, '', JSON.stringify({ items: items }), '', 'Telegram, nhập tay']);
+    sk().getSheetByName(TAB_HD).appendRow([ma, new Date(), u.ten, u.email, khoO(ban), fmt(new Date(), 'yyyy-MM-dd'), items.length, HD_CHO, '', JSON.stringify({ items: items }), '', 'Telegram, nhập tay']);
     return khoHd(ma);
   });
   const v = khoVeTin(h), r = khoNhan(m.chat.id, v.tin, v.kb, { reply_to_message_id: m.message_id });
@@ -1747,6 +1768,12 @@ function khoNutXuat(q, p, bao) {
   if (a === 'ok' || a === 'ok2') {
     const t = khoTinh();
     if (x.items.some(y => khoHoiXuat(y, t)) || (!x.noi && !x.phieu)) { bao('Phiếu còn chỗ chưa chọn.', true); khoSuaTinXuat(x); return; }
+    if (!khoQuanLy(u)) { // không giữ kho thì chỉ gửi đề nghị
+      const d = khoDeNghi({ id: 'TX' + x.id, items: x.items.filter(y => !y.bo).map(y => ({ ma: y.ma, sl: y.sl })), noi: x.noi, phieu: x.phieu }, { ten: x.u.ten, email: x.u.email, quyen: u.quyen }, 'Telegram');
+      if (!d.ok) { bao(d.loi, true); return; }
+      c.remove('kx_' + x.id); bao('Đã gửi đề nghị'); xong('📨 <b>Đã gửi đề nghị ' + d.ma + '</b>\nChờ người giữ kho xác nhận.');
+      return;
+    }
     const r = khoGhi({ loai: 'xuat', id: 'TX' + x.id, items: x.items.filter(y => !y.bo).map(y => ({ ma: y.ma, sl: y.sl })), noi: x.noi, phieu: x.phieu, vuot: a === 'ok2' }, { ten: x.u.ten, email: x.u.email, quyen: u.quyen }, 'Telegram');
     if (r.thieu) { bao('Số tồn vừa thay đổi, xem lại giúp.', true); khoSuaTinXuat(x); return; }
     if (!r.ok) { bao(r.loi, true); return; }
@@ -1779,8 +1806,10 @@ function nhacKho() {
   const t = khoCapNhatTon(null), all = Object.keys(t.m).map(k => t.m[k]), han = khoSo(cfg('KHO_HAN_MUON')) || 3, now = Date.now();
   const het = all.filter(khoThieu), muon = [], dc = khoChoDoiChieu(t.nk).filter(x => now - ms(x.r[N.t - 1]) > 864e5);
   all.forEach(o => o.muon.forEach(p => { const n = Math.floor((now - p.tu) / 864e5); if (n >= han) muon.push('• ' + htmlEsc(o.ten) + ': ' + htmlEsc(p.ten) + ' mượn ' + n + ' ngày'); }));
-  if (!het.length && !muon.length && !dc.length) return;
+  const dn = khoDsDn().filter(d => d.tt === DN_CHO);
+  if (!het.length && !muon.length && !dc.length && !dn.length) return;
   khoBaoNhom('<b>KHO KỸ THUẬT ' + fmt(new Date(), 'dd/MM/yyyy') + '</b>\n' +
+    (dn.length ? '\n<b>Đề nghị vật tư chờ xuất (' + dn.length + '):</b>\n' + dn.slice(0, 20).map(d => '• ' + d.ma + ': ' + htmlEsc(d.nguoi) + ', ' + d.items.length + ' món').join('\n') + '\n' : '') +
     (het.length ? '\n<b>Sắp hết (' + het.length + '):</b>\n' + het.slice(0, 20).map(o => '• ' + htmlEsc(o.ten) + ': còn ' + khoChu(o.ton) + ' ' + htmlEsc(o.dvt)).join('\n') + '\n' : '') +
     (muon.length ? '\n<b>Dụng cụ mượn quá hạn (' + muon.length + '):</b>\n' + muon.slice(0, 20).join('\n') + '\n' : '') +
     (dc.length ? '\n<b>Chờ đối chiếu hàng nhập:</b> ' + dc.length + ' dòng\n' : '') + '\nMở kho: ' + APP_URL + '#kho');
@@ -1788,4 +1817,317 @@ function nhacKho() {
 function caiNhacKho() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'nhacKho').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('nhacKho').timeBased().everyDays(1).atHour(7).nearMinute(40).inTimezone(TZ).create();
+}
+
+/* =====================================================================
+ * ĐỀ NGHỊ VẬT TƯ – người viết phiếu đề nghị, người giữ kho xác nhận rồi kho mới trừ
+ * ===================================================================== */
+const TAB_DN = 'Đề nghị vật tư';
+const DN_COT = ['Mã đề nghị', 'Thời điểm', 'Người đề nghị', 'Phiếu liên quan', 'Dùng ở đâu', 'Mã vật tư', 'Tên vật tư', 'SL đề nghị', 'ĐVT', 'SL đã cấp',
+  'Trạng thái', 'Người xử lý', 'Xử lý lúc', 'Ghi chú', 'Email', 'Mã gửi', 'Tin nhắn'];
+const D = { ma: 1, t: 2, nguoi: 3, phieu: 4, noi: 5, vt: 6, ten: 7, sl: 8, dvt: 9, cap: 10, tt: 11, xl: 12, luc: 13, gc: 14, email: 15, id: 16, tin: 17 };
+const DN_CHO = 'Chờ xuất', DN_XONG = 'Đã xuất', DN_TU = 'Từ chối', DN_HUY = 'Đã hủy';
+const MAU_DN = { 'Chờ xuất': ['🟠', '#FFE0C2', '#7A3E00'], 'Đã xuất': ['🟢', '#CDEBD3', '#14592A'], 'Từ chối': ['🔴', '#F8D7DA', '#8B1A24'], 'Đã hủy': ['⚪', '#E3E5E8', '#4A4F57'] };
+const NK_SUA = 'Sửa';
+
+function khoTrangDeNghi() {
+  const book = sk();
+  let sh = book.getSheetByName(TAB_DN);
+  if (sh) return sh;
+  sh = book.insertSheet(TAB_DN);
+  sh.appendRow(DN_COT); sh.setFrozenRows(1);
+  trangTri(sh, TAB_DN);
+  return sh;
+}
+/* Mỗi món một dòng trên sổ; gom lại theo mã đề nghị */
+function khoDsDn() {
+  const m = {}, ds = [];
+  khoBang(TAB_DN, DN_COT.length).forEach(x => {
+    const r = x.r, ma = String(r[D.ma - 1]);
+    if (!ma) return;
+    let d = m[ma];
+    if (!d) { d = m[ma] = { ma: ma, t: ms(r[D.t - 1]), nguoi: String(r[D.nguoi - 1]), email: String(r[D.email - 1]), phieu: String(r[D.phieu - 1]), noi: String(r[D.noi - 1]), tt: String(r[D.tt - 1]),
+      xl: String(r[D.xl - 1]), gc: String(r[D.gc - 1]), id: String(r[D.id - 1]), tin: String(r[D.tin - 1]), items: [] }; ds.push(d); }
+    d.items.push({ row: x.row, ma: String(r[D.vt - 1]), ten: String(r[D.ten - 1]), sl: khoSo(r[D.sl - 1]) || 0, dvt: String(r[D.dvt - 1]), cap: khoSo(r[D.cap - 1]) });
+  });
+  return ds;
+}
+function khoDeNghi(req, u, nguon) {
+  const id = khoCat(req.id, 60), ds = (req.items || []).slice(0, 50);
+  if (!id || !ds.length) return { ok: false, loi: 'Chưa chọn vật tư nào.' };
+  if (!khoCat(req.noi) && !khoCat(req.phieu)) return { ok: false, loi: 'Ghi giúp dùng ở đâu hoặc chọn phiếu liên quan.' };
+  const kq = khoKhoa(() => {
+    const sh = khoTrangDeNghi(), cu = khoDsDn(), da = cu.find(d => d.id === id);
+    if (da) return { ok: true, ma: da.ma, daGhi: true };
+    const t = khoTinh(), gop = {};
+    for (const i of ds) { const sl = khoSo(i.sl); if (!sl || sl <= 0) return { ok: false, loi: 'Số lượng phải lớn hơn 0.' }; if (!t.m[i.ma] || !t.m[i.ma].hd) return { ok: false, loi: 'Không có mã ' + i.ma + ' trong kho.' }; gop[i.ma] = khoTron((gop[i.ma] || 0) + sl); }
+    const nam = fmt(new Date(), 'yyyy');
+    const ma = 'DN' + String(cu.reduce((a, d) => { const k = d.ma.match(/^DN(\d+)-(\d{4})$/); return k && k[2] === nam ? Math.max(a, Number(k[1])) : a; }, 0) + 1).padStart(3, '0') + '-' + nam;
+    const rows = Object.keys(gop).map(k => [ma, new Date(), khoO(u.ten), khoO(req.phieu), khoO(req.noi), k, khoO(t.m[k].ten), gop[k], khoO(t.m[k].dvt), '', DN_CHO, '', '', khoO(req.ghichu), u.email, id, '']);
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, DN_COT.length).setValues(rows);
+    return { ok: true, ma: ma };
+  });
+  if (kq.ok && !kq.daGhi) try { khoBaoDn(kq.ma); } catch (e) { console.error(e); }
+  return kq;
+}
+function khoTinDn(d, t) {
+  return (MAU_DN[d.tt] || ['•'])[0] + ' <b>Đề nghị vật tư ' + d.ma + '</b> – ' + htmlEsc(d.tt) + '\nNgười đề nghị: ' + htmlEsc(d.nguoi) + (d.phieu ? '\nCho phiếu: ' + htmlEsc(d.phieu) : '') + (d.noi ? '\nDùng ở: ' + htmlEsc(d.noi) : '') + '\n\n' +
+    d.items.map(i => { const o = t.m[i.ma]; return '• ' + htmlEsc(i.ten) + ': <b>' + khoChu(i.cap == null ? i.sl : i.cap) + '</b> ' + htmlEsc(i.dvt) + (d.tt === DN_CHO && o ? ' <i>(sổ còn ' + khoChu(o.con) + ')</i>' : ''); }).join('\n') +
+    (d.gc ? '\n\nGhi chú: ' + htmlEsc(d.gc) : '') + (d.xl ? '\nNgười xử lý: ' + htmlEsc(d.xl) : '');
+}
+/* Báo nhóm kho, kèm nút cho người giữ kho; nhớ tin để sửa lại khi xong */
+function khoBaoDn(ma) {
+  const chat = cfg('KHO_CHAT_ID'), d = khoDsDn().find(x => x.ma === ma);
+  if (!chat || !d) return;
+  const r = khoNhan(chat, khoTinDn(d, khoTinh()), { inline_keyboard: [[{ text: '✅ Xuất đủ', callback_data: 'd:' + ma + ':ok' }, { text: 'Từ chối', callback_data: 'd:' + ma + ':no' }]] });
+  if (r) sk().getSheetByName(TAB_DN).getRange(d.items[0].row, D.tin).setValue("'" + chat + ':' + r.message_id);
+}
+function khoSuaTinDn(ma) {
+  const d = khoDsDn().find(x => x.ma === ma), p = d && d.tin.match(/^(-?\d+):(\d+)$/);
+  if (p) tgK('editMessageText', { chat_id: p[1], message_id: Number(p[2]), text: khoTinDn(d, khoTinh()), parse_mode: 'HTML', disable_web_page_preview: true });
+}
+function khoDongDn(d, tt, u, cap, gc) {
+  const sh = sk().getSheetByName(TAB_DN);
+  d.items.forEach(i => {
+    sh.getRange(i.row, D.cap, 1, 3).setValues([[cap ? cap[i.ma] || 0 : 0, tt, khoO(u.ten)]]);
+    ghiNgay(sh, i.row, D.luc, new Date());
+    if (gc) sh.getRange(i.row, D.gc).setValue(khoO([d.gc, gc].filter(Boolean).join('. ')));
+  });
+}
+/* Người giữ kho: cấp đủ, cấp bớt (số lượng sửa lại, 0 là không cấp) hoặc từ chối */
+function khoXuLyDn(req, u, nguon) {
+  const kq = khoKhoa(() => {
+    const d = khoDsDn().find(x => x.ma === req.ma);
+    if (!d) return { ok: false, loi: 'Không thấy đề nghị ' + req.ma };
+    if (d.tt !== DN_CHO) return { ok: false, loi: 'Đề nghị ' + d.ma + ' ' + d.tt.toLowerCase() + ' trước đó.' };
+    if (req.tuChoi) { khoDongDn(d, DN_TU, u, null, khoCat(req.lyDo)); return { ok: true, tt: DN_TU }; }
+    if (u.quyen !== 'Quản lý' && d.email === u.email) return { ok: false, loi: 'Người đề nghị không tự xuất cho mình.' };
+    const cap = {};
+    for (const i of d.items) {
+      const s = (req.items || []).find(y => y.ma === i.ma), sl = s ? khoSo(s.sl) : i.sl;
+      if (sl == null || sl < 0) return { ok: false, loi: 'Số lượng cấp của ' + i.ten + ' chưa đúng.' };
+      if (sl > i.sl) return { ok: false, loi: i.ten + ': không cấp quá số đề nghị (' + khoChu(i.sl) + ').' };
+      cap[i.ma] = sl;
+    }
+    const items = d.items.filter(i => cap[i.ma] > 0).map(i => ({ ma: i.ma, sl: cap[i.ma] }));
+    if (!items.length) return { ok: false, loi: 'Chưa cấp món nào. Nếu không cấp thì bấm Từ chối.' };
+    const r = khoGhiTrong({ loai: 'capphat', id: d.ma, items: items, noi: d.noi, phieu: d.phieu, vuot: req.vuot, ghichu: 'Theo ' + d.ma + ', người xuất: ' + u.ten }, { ten: d.nguoi, email: d.email, quyen: 'Nhân viên' }, nguon);
+    if (!r.ok) return r;
+    khoDongDn(d, DN_XONG, u, cap);
+    return { ok: true, tt: DN_XONG, ton: r.ton };
+  });
+  if (kq.ok) try { khoSuaTinDn(req.ma); } catch (e) { console.error(e); }
+  return kq;
+}
+function khoHuyDn(req, u) {
+  const kq = khoKhoa(() => {
+    const d = khoDsDn().find(x => x.ma === req.ma);
+    if (!d || d.tt !== DN_CHO) return { ok: false, loi: 'Đề nghị này đã được xử lý.' };
+    if (d.email !== u.email) return { ok: false, loi: 'Chỉ người đề nghị mới hủy được.' };
+    khoDongDn(d, DN_HUY, u);
+    return { ok: true };
+  });
+  if (kq.ok) try { khoSuaTinDn(req.ma); } catch (e) { console.error(e); }
+  return kq;
+}
+function khoNutDn(q, p, bao) {
+  const u = khoNguoiTg(q.from.id);
+  if (!u) { bao('Mở ứng dụng, mục Kho, bấm Nối Telegram trước.', true); return; }
+  if (!khoQuanLy(u)) { bao('Người giữ kho mới xác nhận được.', true); return; }
+  const r = khoXuLyDn({ ma: p[1], tuChoi: p[2] === 'no' }, u, 'Telegram');
+  bao(r.ok ? (p[2] === 'no' ? 'Đã từ chối' : 'Đã xuất kho') : r.loi + (r.thieu ? '. Mở ứng dụng để cấp bớt.' : ''), !r.ok);
+}
+
+/* =====================================================================
+ * BA SỔ – tách sổ, chia quyền xem, nhật ký sửa tay
+ * ===================================================================== */
+const TRANG_PHIEU = [TAB_PHIEU, TAB_BH, TAB_NT, TAB_DM, TAB_NKBB];
+const TRANG_KHO = [TAB_KHO, TAB_DN, TAB_NK, TAB_HD];
+
+const urlSo = khoa => { const id = cfg(khoa); return id ? 'https://docs.google.com/spreadsheets/d/' + id + '/edit' : ''; };
+/* Đường dẫn sổ mà người này được xem */
+function soCuaToi(u) {
+  const ql = u.quyen === 'Quản lý';
+  return { phieu: ql || u.quyen === 'Nhân viên' ? urlSo('SO_PHIEU_ID') : '', kho: khoQuanLy(u) ? urlSo('SO_KHO_ID') : '' };
+}
+
+/* CHẠY MỘT LẦN: chép các trang sang hai sổ mới, so lại từng ô rồi mới chuyển. Trang cũ được đổi tên và ẩn, không xóa. */
+function tach3So() {
+  if (cfg('SO_PHIEU_ID') || cfg('SO_KHO_ID')) throw new Error('Đã tách rồi. Muốn chỉnh lại hình thức thì chạy dinhDang3So().');
+  const goc = ss();
+  khoTrangDeNghi();
+  const ra = khoKhoa(() => {
+    const bc = goc.getSheets().map(s => s.getName()).filter(n => /^BC kho \d\d-\d{4}$/.test(n));
+    const lam = (ten, trang) => {
+      const so = SpreadsheetApp.create(ten);
+      so.setSpreadsheetLocale(goc.getSpreadsheetLocale()); so.setSpreadsheetTimeZone(goc.getSpreadsheetTimeZone());
+      const macDinh = so.getSheets();
+      trang.forEach(n => {
+        const cu = goc.getSheetByName(n);
+        if (!cu) throw new Error('Sổ gốc thiếu trang ' + n);
+        cu.copyTo(so).setName(n);
+      });
+      macDinh.forEach(s => so.deleteSheet(s));
+      SpreadsheetApp.flush();
+      const doc = s => JSON.stringify(s.getDataRange().getDisplayValues()), lk = s => JSON.stringify(s.getDataRange().getRichTextValues().map(r => r.map(c => c ? c.getLinkUrl() : null)));
+      trang.forEach(n => { const a = goc.getSheetByName(n), b = so.getSheetByName(n); if (doc(a) !== doc(b) || lk(a) !== lk(b)) throw new Error('Bản chép trang ' + n + ' không khớp, chưa chuyển gì. Sổ nháp: ' + so.getUrl()); });
+      return so;
+    };
+    const a = lam('SỔ PHIẾU KỸ THUẬT SUG', TRANG_PHIEU), b = lam('SỔ KHO VẬT TƯ SUG', TRANG_KHO.concat(bc));
+    canCfg('SO_PHIEU_ID', 'Sổ phiếu kỹ thuật, tự điền khi chạy tach3So()'); canCfg('SO_KHO_ID', 'Sổ kho vật tư, tự điền khi chạy tach3So()');
+    setCfg('SO_PHIEU_ID', a.getId()); setCfg('SO_KHO_ID', b.getId());
+    SO_MO.SO_PHIEU_ID = a; SO_MO.SO_KHO_ID = b;
+    TRANG_PHIEU.concat(TRANG_KHO, bc).forEach(n => { const s = goc.getSheetByName(n); s.setName('(cũ) ' + n); s.hideSheet(); });
+    return [a.getUrl(), b.getUrl()];
+  });
+  caiTriggerSo();
+  dinhDang3So();
+  console.log(ra.join('\n'));
+  return ra;
+}
+
+/* Trigger khi sửa tay trên cả ba sổ */
+function caiTriggerSo() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'khiSuaSo').forEach(t => ScriptApp.deleteTrigger(t));
+  const xong = {};
+  [ss(), sp(), sk()].forEach(b => { if (!xong[b.getId()]) { xong[b.getId()] = 1; ScriptApp.newTrigger('khiSuaSo').forSpreadsheet(b).onEdit().create(); } });
+}
+
+/* Quyền xem đi theo trang Nhân viên: Nhân viên xem sổ phiếu, Giữ kho xem sổ kho, Quản lý xem cả hai. Sổ cấu hình không chia cho ai.
+ * Chỉ động đến những email có trong trang Nhân viên; đổi Hoạt động sang Không thì rút quyền xem. */
+function chiaSeTheoQuyen() {
+  const so = [['SO_PHIEU_ID', ['Nhân viên', 'Quản lý']], ['SO_KHO_ID', ['Giữ kho', 'Quản lý']]], kq = [];
+  const nv = khoBang(TAB_NV, 5).map(x => ({ em: String(x.r[0]).trim().toLowerCase(), q: String(x.r[3]).trim(), hd: String(x.r[4]).trim() === 'Có' })).filter(x => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x.em));
+  so.forEach(s => {
+    const id = cfg(s[0]); if (!id) return;
+    const f = DriveApp.getFileById(id), chu = f.getOwner().getEmail().toLowerCase(), dang = f.getViewers().map(v => v.getEmail().toLowerCase());
+    nv.filter(x => x.em !== chu).forEach(x => {
+      const duoc = x.hd && s[1].indexOf(x.q) >= 0, co = dang.indexOf(x.em) >= 0;
+      try { if (duoc && !co) { f.addViewer(x.em); kq.push('Cho xem ' + f.getName() + ': ' + x.em); } else if (!duoc && co) { f.removeViewer(x.em); kq.push('Rút quyền ' + f.getName() + ': ' + x.em); } } catch (e) { kq.push('Lỗi ' + x.em + ': ' + e.message); }
+    });
+  });
+  kq.forEach(k => { console.log(k); ghiNhatKy('', 'Quyền xem sổ', '', k, 'Hệ thống', 'Trang Nhân viên'); });
+  return kq;
+}
+
+function aiSua(e) {
+  try { const em = e.user ? String(e.user.getEmail() || '').toLowerCase() : ''; if (em) return (timNhanVien(em) || {}).ten || em; } catch (x) {}
+  return 'Sửa trên sổ';
+}
+/* Ghi lại mọi lần sửa tay. Đổi trạng thái phiếu, lỗi đã có dòng nhật ký riêng nên bỏ qua. */
+function nhatKySuaTay(e, sh, ten) {
+  const rg = e.range, mot = rg.getNumRows() === 1 && rg.getNumColumns() === 1, laKho = TRANG_KHO.indexOf(ten) >= 0;
+  if (!laKho && TRANG_PHIEU.indexOf(ten) < 0) return;
+  if (mot && ((ten === TAB_PHIEU && rg.getColumn() === C.tt) || (ten === TAB_BH && rg.getColumn() === B.tt))) return;
+  const cot = String(sh.getRange(1, rg.getColumn()).getDisplayValue() || rg.getA1Notation()).split('\n')[0], moi = mot ? catChu(rg.getDisplayValue(), 200) : rg.getNumRows() * rg.getNumColumns() + ' ô ' + rg.getA1Notation();
+  const cu = mot ? catChu(e.oldValue, 200) : '', ma = rg.getRow() > 1 && mot ? String(sh.getRange(rg.getRow(), ten === TAB_PHIEU ? 2 : ten === TAB_NK ? N.ma : 1).getDisplayValue()) : '', ai = aiSua(e);
+  if (!laKho) { ghiNhatKy(khoO(ma), 'Sửa tay: ' + ten + ', ' + cot, khoO(cu), khoO(moi), ai, 'Sổ Google'); return; }
+  khoKhoa(() => {
+    khoGhiDong([khoDong('SUA' + Date.now(), NK_SUA, { ma: ten === TAB_KHO || ten === TAB_NK ? ma : '', ten: ten + ', ' + cot, dvt: '' }, '', { ten: ai, email: '' }, { nguon: 'Sổ Google', gc: (ma ? ma + ': ' : '') + (mot ? (cu || 'trống') + ' → ' + (moi || 'trống') : moi) })]);
+    if (ten === TAB_KHO || ten === TAB_NK) khoCapNhatTon(null);
+  });
+}
+
+/* =====================================================================
+ * HÌNH THỨC SỔ – chạy dinhDang3So() bất cứ lúc nào để kẻ lại cho đẹp, không đổi dữ liệu
+ * ===================================================================== */
+const MAU_SO = { dau: '#1F4E79', chu: '#FFFFFF', vach: '#D5DCE6', chan: '#F5F8FC', phu: '#5B6B82' };
+const NGAYGIO = 'dd/MM/yyyy HH:mm';
+// rong: độ rộng từng cột; an: cột ẩn; giua: cột căn giữa; so: cột số; ngay: cột ngày giờ; giu: số cột giữ cố định
+const HINH = {
+  'Phiếu': { mau: '#1F4E79', giu: 2, rong: [125, 130, 190, 95, 130, 190, 240, 150, 180, 110, 115, 85, 100, 220, 125, 125], an: [9, 13], giua: [1, 2, 4, 10, 11, 12, 15, 16], ngay: [1, 15, 16] },
+  'Theo dõi bảo hành': { mau: '#C55A11', giu: 1, rong: [145, 135, 120, 120, 80, 120, 110, 170, 170, 280, 220, 160, 140, 145, 120, 80, 140, 130, 90, 100, 100, 240, 120], an: [20, 21, 23], giua: [1, 2, 3, 4, 5, 6, 14, 15, 16, 18, 19], ngay: [3, 4, 6, 15, 23] },
+  'Nhà thầu': { mau: '#7F6000', giu: 1, rong: [280, 240, 170, 120, 210, 130, 260], an: [], giua: [4, 6], ngay: [] },
+  'Danh mục': { mau: '#7F6000', giu: 0, rong: [220, 280, 280], an: [], giua: [], ngay: [] },
+  'Nhật ký biên bản': { mau: '#7B8794', giu: 0, rong: [125, 145, 230, 180, 220, 170, 170], an: [], giua: [1, 2], ngay: [1] },
+  'Kho vật tư': { mau: '#14613D', giu: 2, rong: [70, 290, 190, 85, 65, 75, 75, 75, 85, 75, 80, 150, 100, 180, 240, 240, 90, 90], an: [17], giua: [1, 4, 5, 13, 18], so: [6, 7, 8, 9, 10, 11], ngay: [] },
+  'Đề nghị vật tư': { mau: '#C55A11', giu: 1, rong: [110, 125, 150, 145, 200, 80, 270, 80, 65, 80, 105, 150, 125, 250, 150, 100, 100], an: [15, 16, 17], giua: [1, 2, 4, 6, 9, 11, 13], so: [8, 10], ngay: [2, 13] },
+  'Nhật ký kho': { mau: '#7B8794', giu: 0, rong: [125, 110, 85, 80, 270, 75, 65, 200, 145, 150, 180, 95, 160, 90, 110, 140, 95, 320], an: [2, 11], giua: [1, 3, 4, 7, 9, 14, 15, 17], so: [6, 12], ngay: [1] },
+  'Hóa đơn kho': { mau: '#7F6000', giu: 1, rong: [95, 125, 150, 180, 220, 110, 75, 120, 260, 100, 100, 130], an: [4, 10, 11], giua: [1, 2, 6, 7, 8, 12], ngay: [2] },
+  'Nhân viên': { mau: '#1F4E79', giu: 0, rong: [250, 220, 220, 110, 100, 130], an: [], giua: [4, 5, 6], ngay: [] },
+  'Cấu hình': { mau: '#A4231A', giu: 0, rong: [190, 420, 460], an: [], giua: [], ngay: [] }
+};
+function trangTri(sh, ten) {
+  const f = HINH[ten]; if (!f) return;
+  const n = f.rong.length, hang = sh.getMaxRows() - 1;
+  sh.getBandings().forEach(b => b.remove());
+  const dau = sh.getRange(1, 1, 1, n), than = sh.getRange(2, 1, hang, n);
+  sh.getRange(1, 1, hang + 1, n).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+  dau.setBackground(MAU_SO.dau).setFontColor(MAU_SO.chu).setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
+  sh.setRowHeight(1, 42);
+  than.setHorizontalAlignment('left').setWrap(true);
+  than.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false).setFirstRowColor('#FFFFFF').setSecondRowColor(MAU_SO.chan);
+  sh.getRange(1, 1, hang + 1, n).setBorder(true, true, true, true, true, true, MAU_SO.vach, SpreadsheetApp.BorderStyle.SOLID);
+  f.rong.forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  f.giua.forEach(c => sh.getRange(2, c, hang, 1).setHorizontalAlignment('center'));
+  (f.so || []).forEach(c => sh.getRange(2, c, hang, 1).setHorizontalAlignment('right').setNumberFormat('#,##0.###'));
+  f.ngay.forEach(c => sh.getRange(2, c, hang, 1).setNumberFormat(NGAYGIO));
+  sh.setFrozenRows(1); sh.setFrozenColumns(f.giu);
+  f.an.forEach(c => sh.hideColumns(c));
+  sh.setTabColor(f.mau);
+  if (ten === TAB_DN) caiMauTrangThai(sh, D.tt, MAU_DN);
+  if (ten === TAB_KHO) { // tô dòng sắp hết; chữ đỏ ở ô tồn bằng 0
+    const a = sh.getRange(2, K.ten, hang, 1), b = sh.getRange(2, K.ton, hang, 1);
+    sh.setConditionalFormatRules([
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($A2<>"",$J2<=0)').setBackground('#F8D7DA').setFontColor('#8B1A24').setBold(true).setRanges([b]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($A2<>"",$K2<>"",$K2>0,$J2<=$K2)').setBackground('#FFF1B8').setRanges([a, b]).build()]);
+  }
+}
+function trangTriBaoCao(sh) {
+  const n = 13, cuoi = Math.max(5, sh.getLastRow());
+  sh.getBandings().forEach(b => b.remove());
+  sh.getRange(1, 1, cuoi, n).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+  sh.getRange(1, 1).setFontSize(14).setFontWeight('bold').setFontColor(MAU_SO.dau);
+  sh.getRange(2, 1).setFontColor(MAU_SO.phu);
+  sh.getRange(4, 1, 1, n).setBackground(MAU_SO.dau).setFontColor(MAU_SO.chu).setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
+  sh.setRowHeight(4, 42);
+  const than = sh.getRange(5, 1, cuoi - 4, n);
+  than.setWrap(true).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false).setFirstRowColor('#FFFFFF').setSecondRowColor(MAU_SO.chan);
+  sh.getRange(4, 1, cuoi - 3, n).setBorder(true, true, true, true, true, true, MAU_SO.vach, SpreadsheetApp.BorderStyle.SOLID);
+  [45, 280, 65, 80, 90, 70, 90, 70, 320, 90, 80, 100, 220].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  [1, 3, 5, 7, 12].forEach(c => sh.getRange(5, c, cuoi - 4, 1).setHorizontalAlignment('center'));
+  [4, 6, 8, 10, 11].forEach(c => sh.getRange(5, c, cuoi - 4, 1).setHorizontalAlignment('right').setNumberFormat('#,##0.###'));
+  sh.setFrozenRows(4); sh.setTabColor('#5B6B82');
+}
+/* Trang đầu của mỗi sổ: số liệu chính và lối vào từng trang */
+function lapTongQuan(book, tieuDe, so, trang) {
+  const sh = book.getSheetByName('Tổng quan') || book.insertSheet('Tổng quan', 0);
+  sh.clear(); sh.setHiddenGridlines(true);
+  sh.getRange(1, 1, 40, 4).setFontFamily('Arial').setFontSize(11).setVerticalAlignment('middle');
+  [24, 300, 130, 430].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  sh.getRange(2, 2).setValue(tieuDe).setFontSize(18).setFontWeight('bold').setFontColor(MAU_SO.dau);
+  sh.getRange(3, 2).setValue('Sổ chỉ để xem. Nhập và sửa trên ứng dụng: ' + APP_URL).setFontColor(MAU_SO.phu);
+  const dau = (r, a) => sh.getRange(r, 2, 1, 3).setValues([a]).setBackground(MAU_SO.dau).setFontColor(MAU_SO.chu).setFontWeight('bold');
+  const ke = (r, n) => sh.getRange(r, 2, n, 3).setBorder(true, true, true, true, true, true, MAU_SO.vach, SpreadsheetApp.BorderStyle.SOLID);
+  dau(5, ['Số liệu hiện tại', 'Số lượng', 'Ghi chú']);
+  so.forEach((x, i) => { const r = 6 + i; sh.getRange(r, 2).setValue(x[0]); sh.getRange(r, 3).setFormula(x[1]).setFontWeight('bold').setFontSize(14).setHorizontalAlignment('center').setNumberFormat('0'); sh.getRange(r, 4).setValue(x[2]).setFontColor(MAU_SO.phu); sh.setRowHeight(r, 32); });
+  ke(5, so.length + 1);
+  const b = 7 + so.length;
+  dau(b, ['Các trang trong sổ', 'Mở', 'Nội dung']);
+  trang.forEach((x, i) => { const r = b + 1 + i, s = book.getSheetByName(x[0]); sh.getRange(r, 2).setValue(x[0]); sh.getRange(r, 3).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Mở').setLinkUrl('#gid=' + s.getSheetId()).build()).setHorizontalAlignment('center'); sh.getRange(r, 4).setValue(x[1]).setFontColor(MAU_SO.phu).setWrap(true); sh.setRowHeight(r, 28); });
+  ke(b, trang.length + 1);
+  sh.setTabColor('#0B3D91');
+  book.setActiveSheet(sh); book.moveActiveSheet(1);
+}
+function dinhDang3So() {
+  const p = sp(), k = sk();
+  if (p.getId() === ss().getId()) throw new Error('Chưa tách sổ, chạy tach3So() trước.');
+  TRANG_PHIEU.forEach(n => trangTri(p.getSheetByName(n), n));
+  TRANG_KHO.forEach(n => trangTri(k.getSheetByName(n), n));
+  k.getSheets().filter(s => /^BC kho /.test(s.getName())).forEach(trangTriBaoCao);
+  [TAB_NV, TAB_CH].forEach(n => trangTri(ss().getSheetByName(n), n));
+  lapTongQuan(p, 'SỔ PHIẾU KỸ THUẬT SUG', [
+    ['Tổng số phiếu', "=COUNTA('Phiếu'!B2:B)", 'Mọi loại phiếu đã cấp số'],
+    ['Phiếu đã gửi, chờ ký', "=COUNTIF('Phiếu'!K2:K,\"Đã gửi\")", 'Trạng thái "Đã gửi"'],
+    ['Lỗi bảo hành đang mở', "=COUNTA('Theo dõi bảo hành'!A2:A)-COUNTIF('Theo dõi bảo hành'!N2:N,\"Đã đóng\")-COUNTIF('Theo dõi bảo hành'!N2:N,\"Hủy\")", 'Chưa đóng, chưa hủy'],
+    ['Lỗi bảo hành quá hạn', "=SUMPRODUCT(('Theo dõi bảo hành'!F2:F<>\"\")*('Theo dõi bảo hành'!F2:F<NOW())*('Theo dõi bảo hành'!N2:N<>\"Đã đóng\")*('Theo dõi bảo hành'!N2:N<>\"Hủy\"))", 'Quá hạn xử lý, cần nhắc nhà thầu']],
+    [[TAB_PHIEU, 'Tất cả phiếu, trạng thái và tệp PDF'], [TAB_BH, 'Từng lỗi bảo hành, hạn xử lý, nhà thầu'], [TAB_NT, 'Liên hệ và ngày hết bảo hành'], [TAB_DM, 'Danh sách tòa, hạng mục, nhà thầu để chọn sẵn trên ứng dụng'], [TAB_NKBB, 'Ai đổi gì, lúc nào']]);
+  lapTongQuan(k, 'SỔ KHO VẬT TƯ SUG', [
+    ['Số mã trong kho', "=COUNTA('Kho vật tư'!A2:A)", 'Vật tư và dụng cụ'],
+    ['Mã có tồn bằng 0', "=SUMPRODUCT(('Kho vật tư'!A2:A<>\"\")*('Kho vật tư'!J2:J<=0))", 'Ô tồn tô đỏ'],
+    ['Mã sắp hết', "=SUMPRODUCT(('Kho vật tư'!A2:A<>\"\")*('Kho vật tư'!K2:K<>\"\")*('Kho vật tư'!J2:J<='Kho vật tư'!K2:K))", 'Tồn đến mức tối thiểu; mã chưa đặt mức thì không tính'],
+    ['Món đề nghị chờ xuất', "=COUNTIF('Đề nghị vật tư'!K2:K,\"Chờ xuất\")", 'Người giữ kho cần xác nhận'],
+    ['Dòng nhập chờ đối chiếu', "=COUNTIF('Nhật ký kho'!O2:O,\"Chờ đối chiếu\")", 'Đếm hàng thực nhận']],
+    [[TAB_KHO, 'Danh mục, tồn kho, chỗ để'], [TAB_DN, 'Ai cần gì, cho phiếu nào, đã cấp chưa'], [TAB_NK, 'Mọi lượt nhập, xuất, mượn, trả, kiểm kê, sửa'], [TAB_HD, 'Hóa đơn mua hàng và ảnh']]
+      .concat(k.getSheets().map(s => s.getName()).filter(n => /^BC kho /.test(n)).map(n => [n, 'Báo cáo nhập xuất tồn tháng'])));
 }
